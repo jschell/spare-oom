@@ -29,3 +29,7 @@ The selfie, meshes, raw/corrected samples, frame crop and derived axes remain in
 See [THIRD_PARTY_MODELS.md](../THIRD_PARTY_MODELS.md). SDK LICENSE and NOTICE files are included with the served analysis assets. No external seasonal classifier code is integrated. The pinned model's Google-linked card identifies its exact bytes and Apache-2.0 license separately from the SDK license.
 
 Tests include nominal color math, calibration limits, darker nonclipped samples, missing evidence, mesh validation, unresolved iris omission, original palette/schema checks, actual model detection on a public demo portrait, offline repetition, manual correction, report output and palette-only persistence/backup. Both root and Pages base paths plus existing cloud regression suites remain required. Actual iPhone/Safari performance, camera-photo selection and varied real-photo assessment accuracy remain unverified; manual fallback stays available.
+
+## Live-update correction
+
+A live check exposed a stale-HTML trap in the old service worker: default HTTP caching during shell installation could cache an older index alongside newer hashed assets. Shell install now bypasses HTTP caching with a release-specific HTML request and verifies the expected entry bundle before caching the canonical navigation response. A shell schema version separates this corrected cache from existing installations. This changes public shell caching only; IndexedDB wardrobe data and the independent model cache remain untouched.

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Script } from 'node:vm';
 import { prepareVision, visionPath } from './scripts/prepare-vision.mjs';
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
@@ -41,6 +44,15 @@ export default defineConfig(async () => {
           {
             name: 'local-offline-shell',
             apply: 'build',
+            writeBundle(options) {
+              new Script(
+                readFileSync(
+                  resolve(options.dir ?? 'dist-local', 'sw.js'),
+                  'utf8',
+                ),
+                { filename: 'sw.js' },
+              );
+            },
             transformIndexHtml() {
               return [
                 {
@@ -80,6 +92,7 @@ export default defineConfig(async () => {
               ];
               const version = createHash('sha256')
                 .update(JSON.stringify(bundle))
+                .update('shell-v2-html-revalidation')
                 .digest('hex')
                 .slice(0, 16);
               this.emitFile({
@@ -90,9 +103,16 @@ const BASE = ${JSON.stringify(base)};
 const PREFIX = 'spare-oom-local-' + encodeURIComponent(BASE) + '-';
 const CACHE = PREFIX + '${version}';
 const ASSETS = ${JSON.stringify(assets)};
+const ENTRY = ${JSON.stringify(assets.find((path) => /\/assets\/index-[^/]+\.js$/.test(path)))};
 const OPTIONAL = ${JSON.stringify(optionalAssets)};
 const VISION_CACHE = 'spare-oom-vision-' + encodeURIComponent(BASE) + '-1.5.0-64184e22';
-self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))); });
+self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(async cache => {
+  await cache.addAll(ASSETS.filter(path => path !== BASE && path !== BASE + 'index.html'));
+  const response = await fetch(BASE + 'index.html?release=' + encodeURIComponent(CACHE), {cache:'no-store'});
+  if (!response.ok || !(await response.clone().text()).includes(ENTRY)) throw new Error('Fresh app HTML does not match this release.');
+  await cache.put(BASE + 'index.html', response.clone());
+  await cache.put(BASE, response);
+})); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE).map(key => caches.delete(key))))); });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
