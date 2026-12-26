@@ -39,6 +39,9 @@ let fixture = 'alice',
   })[] = [];
 let suggestionContext: SuggestionRequest | null = null;
 let sessionExclusions: string[][] = [];
+let activeAccount: string | null = null,
+  accountEpoch = 0,
+  locked = false;
 let screen = 'today',
   loading = false,
   session = 0;
@@ -96,13 +99,51 @@ function message(text: string, error = false) {
   n.setAttribute('role', error ? 'alert' : 'status');
   app.prepend(n);
 }
+function forgetPrivateState() {
+  accountEpoch++;
+  items = [];
+  logs = [];
+  combos = [];
+  feedback = [];
+  suggestions = [];
+  suggestionContext = null;
+  sessionExclusions = [];
+  selected.clear();
+  date = '';
+  search = '';
+  category = '';
+  filter = 'active';
+  activeAccount = null;
+  if (me) me = { ...me, preferences: defaults };
+  document.querySelectorAll('dialog').forEach((d) => d.remove());
+}
+function lockSession() {
+  session++;
+  locked = true;
+  loading = false;
+  forgetPrivateState();
+  const panel = el('section', 'panel');
+  panel.append(
+    el('h1', '', 'Your session changed'),
+    el(
+      'p',
+      'muted',
+      'Private screens have been cleared. Reload to open the signed-in account.',
+    ),
+    button('Reload account', () => location.reload()),
+  );
+  app.replaceChildren(panel);
+}
 async function api<T>(
   path: string,
   body?: unknown,
   method = body ? 'POST' : 'GET',
 ): Promise<T> {
+  const epoch = accountEpoch;
   const headers: Record<string, string> = {};
   if (import.meta.env.DEV) headers['X-Dev-Account'] = fixture;
+  if (activeAccount && !(path === '/me' && method === 'GET'))
+    headers['X-Account-Id'] = activeAccount;
   if (body) headers['Content-Type'] = 'application/json';
   const response = await fetch('/api/v1' + path, {
     method,
@@ -110,9 +151,16 @@ async function api<T>(
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
   });
-  const data = (await response.json()) as T & { error?: { message: string } };
-  if (!response.ok)
+  const data = (await response.json()) as T & {
+    error?: { message: string; code?: string };
+  };
+  if (epoch !== accountEpoch)
+    throw new Error('The session changed. The old response was discarded.');
+  if (!response.ok) {
+    if (response.status === 401 || data.error?.code === 'ACCOUNT_CHANGED')
+      lockSession();
     throw new Error(data.error?.message ?? 'Unable to connect.');
+  }
   return data;
 }
 async function all<T>(path: string) {
@@ -134,6 +182,12 @@ async function load() {
   loading = true;
   try {
     const profile = await api<Me>('/me');
+    if (mine !== session) return;
+    if (activeAccount && activeAccount !== profile.id) {
+      forgetPrivateState();
+      app.replaceChildren(el('p', 'loading', 'Opening this account…'));
+    }
+    activeAccount = profile.id;
     const [a, b, c, d] = await Promise.all([
       all<Item>('/items'),
       all<DailyLog>('/daily-logs'),
@@ -147,9 +201,11 @@ async function load() {
     combos = c;
     feedback = d;
     date ||= localDate(me.preferences.timezone);
+    locked = false;
     loading = false;
     render();
   } catch (e) {
+    if (mine !== session) return;
     loading = false;
     app.replaceChildren(el('div', 'loading', 'Your wardrobe is waiting.'));
     const panel = el('section', 'panel');
@@ -169,9 +225,12 @@ function review(ids: string[]) {
   screen = 'today';
   history.replaceState(null, '', '/today');
   render();
-  document
-    .querySelector('#log-review')
-    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.querySelector('#log-review')?.scrollIntoView({
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth',
+    block: 'center',
+  });
 }
 async function save(
   kind: string,
@@ -221,16 +280,7 @@ function shell() {
     bar.querySelector('select')!.addEventListener('change', async (e) => {
       session++;
       fixture = (e.target as HTMLSelectElement).value;
-      items = [];
-      logs = [];
-      combos = [];
-      feedback = [];
-      suggestions = [];
-      suggestionContext = null;
-      sessionExclusions = [];
-      selected.clear();
-      date = '';
-      document.querySelectorAll('dialog').forEach((d) => d.remove());
+      forgetPrivateState();
       app.replaceChildren(el('p', 'loading', 'Opening this account…'));
       await load();
     });
@@ -254,7 +304,7 @@ function shell() {
   return main;
 }
 function render() {
-  if (!me || loading) return;
+  if (!me || loading || locked) return;
   const main = shell();
   if (screen === 'collection') collection(main);
   else if (screen === 'history') historyView(main);
@@ -1457,15 +1507,8 @@ function settings(main: HTMLElement) {
       'Sign out',
       () => {
         session++;
-        items = [];
-        logs = [];
-        combos = [];
-        feedback = [];
-        suggestions = [];
-        suggestionContext = null;
-        sessionExclusions = [];
-        selected.clear();
-        document.querySelectorAll('dialog').forEach((d) => d.remove());
+        locked = true;
+        forgetPrivateState();
         app.replaceChildren(el('p', 'loading', 'Signing out…'));
         if (me.local) {
           location.reload();
@@ -1482,3 +1525,21 @@ window.addEventListener('popstate', () => {
 });
 screen = location.pathname.slice(1) || 'today';
 void load();
+
+let checkingSession = false;
+async function checkSession() {
+  if (!activeAccount || loading || locked || checkingSession) return;
+  checkingSession = true;
+  try {
+    const profile = await api<Me>('/me');
+    if (activeAccount && profile.id !== activeAccount) lockSession();
+  } catch {
+    /* api handles expired identity without retaining private screens */
+  } finally {
+    checkingSession = false;
+  }
+}
+window.addEventListener('focus', () => void checkSession());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void checkSession();
+});

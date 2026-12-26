@@ -410,3 +410,23 @@ describe('synchronization recovery edges', () => {
     });
   });
 });
+
+describe('session-bound first-party requests', () => {
+  it('rejects a stale account context before a new-account write while keeping profile bootstrap available', async () => {
+    const req = new Request(origin + '/api/v1/items/' + id(90), {
+      method: 'PUT',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        'X-Account-Id': await hash('test\0alice'),
+      },
+      body: JSON.stringify(mutation(item(90).data)),
+    });
+    const response = await safe(() =>
+      handle(req, { DB: db, APP_ORIGIN: origin } as Env, identity('bob')),
+    );
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as any).error.code).toBe('ACCOUNT_CHANGED');
+    expect((await api('bob', '/items/' + id(90))).status).toBe(404);
+  });
+});

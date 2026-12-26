@@ -15,11 +15,11 @@ Updated 2026-12-25. Application repository: `jschell/spare-oom`. Requirements co
 ## Verification so far
 
 - `npm run typecheck` passed (browser and Worker separate TS environments).
-- `npm test`: 32 tests passed across recommendation golden scenarios, production auth, real local D1 integration and normalization.
-- `npm run build` passed; current browser JS 35.75 KiB gzip, CSS 2.57 KiB gzip.
+- `npm test`: 33 tests passed across recommendation golden scenarios, production auth, real local D1 integration and normalization.
+- `npm run build` passed; current browser JS about 36 KiB gzip, CSS 2.57 KiB gzip.
 - `npm run db:local` applied migrations 0001 and 0002 to local D1 successfully.
 - `npm run worker:check` passed; production bundle dry run only, no deployment.
-- Three mobile-viewport Chromium browser workflows passed (catalog → wear → history → account isolation; failed-save draft retention/safe text rendering; stable targeted suggestion replacement without automatic wear). No real-iPhone evidence.
+- Five mobile-viewport Chromium browser workflows passed (catalog → wear → history → account isolation; failed-save draft retention/safe text rendering; stable targeted suggestion replacement without automatic wear). No real-iPhone evidence.
 
 ## Contracts and limitations
 
@@ -47,3 +47,5 @@ Local migration only; no production migrations. Required configuration names: `D
 - Foundation PR #1 merged after CI passed at `8ce69d4`. Follow-up changes are on `implement/catalog-and-suggestion-refinements`; each completed slice is committed before merge.
 
 - Final recovery checks cover deletion during inventory reconciliation, expired-cursor reset and missing-secret refusal. Settings offers an explicit device-timezone choice; historical dates remain unchanged.
+
+- Account context hardening: first-party private requests bind to the expected account ID; server identity still comes only from verified Access claims. A changed/expired session clears rendered private records and drafts, and old in-flight responses are discarded. Focus/visibility rechecks detect another tab changing identity. Two additional browser tests cover clearing and delayed-response repopulation. Durable offline/multi-tab lifecycle validation is still a later gate.

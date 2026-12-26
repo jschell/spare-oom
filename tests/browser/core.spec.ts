@@ -131,3 +131,80 @@ test('targeted replacement keeps other suggestion cards and never logs automatic
   const logsAfter = await (await page.request.get('/api/v1/daily-logs')).json();
   expect(logsAfter).toEqual(logsBefore);
 });
+
+test('clears private screens and drafts when the account context changes', async ({
+  page,
+}) => {
+  await page.goto('/collection');
+  await page.getByRole('button', { name: 'Add item', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .getByLabel('Item name', { exact: true })
+    .fill('Private draft to purge');
+  await page.route('**/api/v1/items/*', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          code: 'ACCOUNT_CHANGED',
+          message: 'The signed-in account changed.',
+        },
+      }),
+    }),
+  );
+  await dialog.getByRole('button', { name: 'Save item', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Your session changed', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(
+    page.getByText('Private draft to purge', { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Collection', exact: true }),
+  ).toHaveCount(0);
+});
+
+test('a late save response cannot restore private state after a session change', async ({
+  page,
+}) => {
+  await page.goto('/collection');
+  const profile = await (await page.request.get('/api/v1/me')).json();
+  await page.getByRole('button', { name: 'Add item', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const name = 'Late private draft ' + Date.now();
+  await dialog.getByLabel('Item name', { exact: true }).fill(name);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let committed = false;
+  await page.route('**/api/v1/items/*', async (route) => {
+    const response = await route.fetch();
+    committed = true;
+    await gate;
+    await route.fulfill({ response });
+  });
+  await dialog.getByRole('button', { name: 'Save item', exact: true }).click();
+  await expect.poll(() => committed).toBe(true);
+  try {
+    await page.route('**/api/v1/me', (route) =>
+      route.fulfill({ json: { ...profile, id: 'new-verified-user' } }),
+    );
+    await page.evaluate("window.dispatchEvent(new Event('focus'))");
+    await expect(
+      page.getByRole('heading', { name: 'Your session changed', exact: true }),
+    ).toBeVisible();
+    await page.unroute('**/api/v1/me');
+  } finally {
+    release();
+  }
+  // Settle the deliberately delayed response and any accidental follow-up loads.
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Your session changed', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
+});
