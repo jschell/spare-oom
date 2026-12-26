@@ -19,8 +19,9 @@
     "benchmark:recommendations": "node scripts/benchmark-recommendations.mjs",
     "dev:local": "VITE_LOCAL_ONLY=true vite --port 5174",
     "build:local": "VITE_LOCAL_ONLY=true vite build",
-    "preview:local": "vite preview --outDir dist-local --host 127.0.0.1 --port 4174",
-    "test:local": "npm run build:local && playwright test --config playwright.local.config.ts"
+    "preview:local": "VITE_LOCAL_ONLY=true vite preview --outDir dist-local --host 127.0.0.1 --port 4174",
+    "test:local": "npm run build:local && playwright test --config playwright.local.config.ts",
+    "test:pages": "VITE_BASE_PATH=/spare-oom/ npm run build:local && PWA_BASE_PATH=/spare-oom/ playwright test --config playwright.local.config.ts"
   },
   "keywords": [],
   "author": "",

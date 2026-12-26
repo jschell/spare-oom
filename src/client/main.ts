@@ -233,7 +233,7 @@ function currentLog() {
 function review(ids: string[]) {
   selected = new Set(ids.filter((id) => items.some((i) => i.id === id)));
   screen = 'today';
-  history.replaceState(null, '', '/today');
+  history.replaceState(null, '', screenUrl('today'));
   render();
   document.querySelector('#log-review')?.scrollIntoView({
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -266,7 +266,7 @@ function heading(kicker: string, title: string, detail: string) {
 }
 function navigate(next: string) {
   screen = next;
-  history.pushState(null, '', '/' + next);
+  history.pushState(null, '', screenUrl(next));
   render();
   window.scrollTo(0, 0);
 }
@@ -1615,11 +1615,25 @@ function settings(main: HTMLElement) {
   );
   main.append(privacy);
 }
+function screenUrl(next: string) {
+  return LOCAL_ONLY ? '#/' + next : '/' + next;
+}
+function readScreen() {
+  return LOCAL_ONLY
+    ? location.hash.replace(/^#\/?/, '') || 'today'
+    : location.pathname.slice(1) || 'today';
+}
+window.addEventListener('hashchange', () => {
+  if (LOCAL_ONLY) {
+    screen = readScreen();
+    render();
+  }
+});
 window.addEventListener('popstate', () => {
-  screen = location.pathname.slice(1) || 'today';
+  screen = readScreen();
   render();
 });
-screen = location.pathname.slice(1) || 'today';
+screen = readScreen();
 void load();
 
 let checkingSession = false;
@@ -1793,7 +1807,7 @@ function localStoragePanel(main: HTMLElement) {
 }
 if (LOCAL_ONLY && import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker
-    .register('/sw.js')
+    .register(import.meta.env.BASE_URL + 'sw.js')
     .catch(() =>
       message(
         'Offline loading could not be enabled. Your on-device records are still saved.',

@@ -57,7 +57,7 @@ test('device photos and wear survive reload and offline cold start without API c
   page.on('request', (r) => {
     if (r.url().includes('/api/')) apiCalls.push(r.url());
   });
-  await page.goto('/');
+  await page.goto('./');
   await add(page, 'Local necklace', true);
   await expect(page.locator('article img')).toHaveAttribute(
     'src',
@@ -79,7 +79,7 @@ test('device photos and wear survive reload and offline cold start without API c
     .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
     .toBe(true);
   await context.setOffline(true);
-  await page.goto('/history');
+  await page.goto('./#/history');
   await expect(
     page.getByText('partial · Local necklace', { exact: true }),
   ).toBeVisible();
@@ -108,16 +108,17 @@ test('device photos and wear survive reload and offline cold start without API c
   expect(
     cached.every(
       (p) =>
-        ['/', '/index.html', '/icon.svg', '/manifest.webmanifest'].includes(
-          p,
-        ) || p.startsWith('/assets/'),
+        ['', 'index.html', 'icon.svg', 'manifest.webmanifest']
+          .map((name) => (process.env.PWA_BASE_PATH || '/') + name)
+          .includes(p) ||
+        p.startsWith((process.env.PWA_BASE_PATH || '/') + 'assets/'),
     ),
   ).toBe(true);
 });
 test('complete export, erase and restore includes photo, wear, preferences and combinations', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('./');
   await add(page, 'Backup necklace', true);
   await page.getByRole('button', { name: 'Wore this', exact: true }).click();
   await page
@@ -180,7 +181,7 @@ test('complete export, erase and restore includes photo, wear, preferences and c
   ).toBeVisible();
 });
 test('invalid restore leaves current wardrobe intact', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await add(page, 'Keep me');
   await settings(page);
   const backup = JSON.parse(await exported(page));
@@ -202,10 +203,10 @@ test('concurrent tab edit rejects stale revision and retains draft', async ({
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('./');
   await add(page, 'Original');
   const other = await context.newPage();
-  await other.goto('/collection');
+  await other.goto('./#/collection');
   for (const tab of [page, other])
     await tab
       .getByRole('button', { name: 'Edit details', exact: true })
@@ -234,12 +235,12 @@ test('restore in another tab invalidates open editors even when revisions coinci
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('./');
   await add(page, 'Original');
   await settings(page);
   const backup = await exported(page);
   const other = await context.newPage();
-  await other.goto('/collection');
+  await other.goto('./#/collection');
   await other
     .getByRole('button', { name: 'Edit details', exact: true })
     .click();
@@ -256,7 +257,7 @@ test('suggestions and feedback run offline without recording wear', async ({
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('./');
   for (let i = 0; i < 4; i++) await add(page, 'Local option ' + i);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -287,7 +288,7 @@ test('suggestions and feedback run offline without recording wear', async ({
 test('aborted storage transaction preserves saved record and unsaved edit', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('./');
   await add(page, 'Before abort');
   await page.getByRole('button', { name: 'Edit details', exact: true }).click();
   await page.getByLabel('Item name', { exact: true }).fill('Unsaved edit');
@@ -318,7 +319,7 @@ test('aborted storage transaction preserves saved record and unsaved edit', asyn
 test('interrupted restore rolls back its clear and preserves previous wardrobe', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('./');
   await add(page, 'Keep on failed restore');
   await settings(page);
   const backup = JSON.parse(await exported(page));

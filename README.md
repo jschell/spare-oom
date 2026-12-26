@@ -26,7 +26,7 @@ npm run build:local
 npm run preview:local
 ```
 
-Open http://127.0.0.1:4174 once online, then reload before testing offline. Settings → Backup & storage provides export, replace-only import, persistence and confirmed erase. Phone and laptop hold separate wardrobes; export/import transfers a complete copy. Keep backups outside browser storage. Deploy `dist-local/` to a dedicated HTTPS origin with SPA fallback, separate from the cloud app; see [ADR 0005](docs/adr/0005-local-only-mvp.md). No live site has been deployed.
+Open http://127.0.0.1:4174 once online, then reload before testing offline. Settings → Backup & storage provides export, replace-only import, persistence and confirmed erase. Phone and laptop hold separate wardrobes; export/import transfers a complete copy. Keep backups outside browser storage. Deploy `dist-local/` to a dedicated HTTPS origin with SPA fallback, separate from the cloud app; see [ADR 0005](docs/adr/0005-local-only-mvp.md). The Pages deployment workflow publishes this local-only build at https://jschell.github.io/spare-oom/ after validation on `main`. Local navigation uses URL hashes so refreshing a screen works on Pages.
 
 ## Run the cloud development build
 
