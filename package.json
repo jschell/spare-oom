@@ -14,7 +14,9 @@
     "worker:check": "wrangler deploy --dry-run --outdir /tmp/spare-oom-worker",
     "preview": "vite preview --host 127.0.0.1",
     "format": "prettier --write .",
-    "lint": "prettier --check ."
+    "lint": "prettier --check .",
+    "benchmark:photos": "node scripts/photo-benchmark.mjs",
+    "benchmark:recommendations": "node scripts/benchmark-recommendations.mjs"
   },
   "keywords": [],
   "author": "",
@@ -31,10 +33,14 @@
     "esbuild": "0.28.2",
     "miniflare": "5.20261217.1",
     "prettier": "3.10.3",
+    "sharp": "0.35.6",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2",
     "wrangler": "4.177.0"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  }
 }

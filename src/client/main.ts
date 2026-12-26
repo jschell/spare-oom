@@ -1411,7 +1411,7 @@ function settings(main: HTMLElement) {
           hairColor: hair.value,
           eyeColor: eyes.value,
           preferredFinishes: split(finishes.value),
-          mode: 'ignore',
+          mode: me.preferences.coloring.mode,
         },
         enabledCategories: catChecks
           .filter((c) => c.input.checked)
