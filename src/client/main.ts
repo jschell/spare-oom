@@ -1222,7 +1222,14 @@ function settings(main: HTMLElement) {
   const colors = input(me.preferences.favoredColors.join(', '));
   const avoid = input(me.preferences.avoidedColors.join(', '));
   panel.append(
-    label('Timezone (IANA name)', zone),
+    label('Timezone', zone),
+    button(
+      'Use this device’s timezone',
+      () => {
+        zone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      },
+      'quiet',
+    ),
     el(
       'p',
       'small muted',

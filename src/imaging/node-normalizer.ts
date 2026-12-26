@@ -81,6 +81,11 @@ export async function normalizePhoto(bytes: Uint8Array, signal?: AbortSignal) {
       'This image is corrupt or exceeds the 40 megapixel limit.',
     );
   }
+  if (metadata.format !== kind)
+    throw new PhotoError(
+      'INVALID_IMAGE',
+      'Image format does not match its contents.',
+    );
   if (
     !metadata.width ||
     !metadata.height ||

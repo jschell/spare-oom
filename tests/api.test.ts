@@ -349,3 +349,64 @@ describe('release guards', () => {
     ).toBe(1);
   });
 });
+
+describe('synchronization recovery edges', () => {
+  it('replays deletion during reconciliation as an explicit owner-scoped tombstone', async () => {
+    await api('delete-sync', '/items/' + id(60), mutation(item(60).data));
+    await api(
+      'delete-sync',
+      '/combinations/' + id(61),
+      mutation({ name: 'A pairing', itemIds: [id(60)] }),
+    );
+    const owner = await hash('test\0delete-sync');
+    const { syncPage } = await import('../src/server/sync');
+    const secret = 'test-synchronization-secret-at-least-32';
+    const first = await syncPage(db, owner, secret, null, 1);
+    expect(first.records[0].kind).toBe('combinations');
+    expect(
+      (
+        await api(
+          'delete-sync',
+          '/combinations/' + id(61),
+          mutation({}, 1),
+          'DELETE',
+        )
+      ).status,
+    ).toBe(200);
+    const second = await syncPage(db, owner, secret, first.nextCursor, 1);
+    const catchup = await syncPage(db, owner, secret, second.nextCursor, 100);
+    expect(
+      catchup.events.map((e) => [
+        e.action,
+        e.entity?.deleted,
+        e.entity?.revision,
+      ]),
+    ).toEqual([['delete', true, 2]]);
+  });
+  it('returns a reset signal on an expired cursor and fails closed without a secret', async () => {
+    await api('expired-sync', '/me');
+    const owner = await hash('test\0expired-sync');
+    const { syncPage } = await import('../src/server/sync');
+    const { SignJWT } = await import('jose');
+    const secret = 'test-synchronization-secret-at-least-32';
+    const token = await new SignJWT({
+      owner,
+      phase: 'tail',
+      upper: 0,
+      after: 0,
+      kind: '',
+      id: '',
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setAudience('spare-oom:sync:v1')
+      .setExpirationTime(0)
+      .sign(new TextEncoder().encode(secret));
+    await expect(syncPage(db, owner, secret, token, 10)).rejects.toMatchObject({
+      status: 410,
+      code: 'SYNC_RESET_REQUIRED',
+    });
+    await expect(syncPage(db, owner, '', null, 10)).rejects.toMatchObject({
+      status: 503,
+    });
+  });
+});

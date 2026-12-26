@@ -8,15 +8,15 @@ Updated 2026-12-25. Application repository: `jschell/spare-oom`. Requirements co
 | 1 Catalog/photos    | Partial     | Category/role/name entry, colors/notes, availability/favorites/recurring, optional tags/material/brand/metal/warmth/storage details, archive, search/filter, mobile UI                                                                                                                     | Photo runtime, capture/basic transforms/media isolation and real-device validation                                                         |
 | 2 Wear/combinations | Partial     | Explicit date/coverage confirmation, single-item/repeat/recurring/multi-select logging, historical archived/unavailable items, history/counts, saved combinations and variations                                                                                                           | Plans/sets, log removal, complete verified data+media backup/restore                                                                       |
 | 3 Suggestions       | Partial     | Shared pure seeded v1 engine, feature normalization, anchors/constraints and outcomes, core golden fixtures, explicit like/dislike, editable preferences, accessory capacities, personal pair rules, session-local targeted replacement and optional manual coloring notes (ignored by v1) | Complete end-to-end coverage and pilot                                                                                                     |
-| 4 Reliability/pilot | Not started | Journal foundation only                                                                                                                                                                                                                                                                    | Offline, signed reconciliation, conflicts UI, multi-tab purge, recovery and pilot                                                          |
+| 4 Reliability/pilot | Not started | Server journal/sync primitives only                                                                                                                                                                                                                                                        | Offline client reconciliation/overlays, conflicts UI, multi-tab purge, recovery and pilot                                                  |
 | 5 Photo enhancement | Gated       | None; no false processing controls                                                                                                                                                                                                                                                         | Representative real-photo runtime/fidelity validation                                                                                      |
 | 6 Household sharing | Gated       | None                                                                                                                                                                                                                                                                                       | Explicit grants/loans/revocation                                                                                                           |
 
 ## Verification so far
 
 - `npm run typecheck` passed (browser and Worker separate TS environments).
-- `npm test`: 30 tests passed across recommendation golden scenarios, production auth and real local D1 integration.
-- `npm run build` passed; initial browser JS 35.71 KiB gzip, CSS 2.57 KiB gzip.
+- `npm test`: 32 tests passed across recommendation golden scenarios, production auth, real local D1 integration and normalization.
+- `npm run build` passed; current browser JS 35.75 KiB gzip, CSS 2.57 KiB gzip.
 - `npm run db:local` applied migrations 0001 and 0002 to local D1 successfully.
 - `npm run worker:check` passed; production bundle dry run only, no deployment.
 - Three mobile-viewport Chromium browser workflows passed (catalog → wear → history → account isolation; failed-save draft retention/safe text rendering; stable targeted suggestion replacement without automatic wear). No real-iPhone evidence.
@@ -27,9 +27,9 @@ See ADR 0001 for the typed-document storage decision and full-record mutation se
 
 ## Next three tasks
 
-1. Complete remaining catalog/planning/settings contracts and stable suggestion-card controls; keep private offline caching disabled until overlay/conflict/logout tests exist.
-2. Complete durable transfer/restore infrastructure with bounded runtime evidence and staged atomic activation; verify an empty-account round trip.
-3. Implement and measure trusted server image normalization plus browser capture/basic transforms; keep uploads disabled until real-iPhone validation passes.
+1. Complete the bounded ZIP/transfer and durable executor prototypes; prove an empty-account metadata restore before adding media.
+2. Implement private normalization-service/media quotas and browser capture/basic transforms; run representative real-iPhone validation before enabling uploads.
+3. Finish plans/sets and safe log removal, then offline overlays, conflict resolution and multi-tab logout; preserve staged release gates.
 
 ## Environment
 
@@ -45,3 +45,5 @@ Local migration only; no production migrations. Required configuration names: `D
 - Recommendation scale benchmark: 1,000 items/10,000 logs, reduced from 830–980 ms to 30–125 ms in this Node runtime by preparing lookup/reference structures once. Golden formulas remain unchanged; phone measurements remain pending. See ADR 0002 and raw benchmark results.
 - Photo feasibility adapter: pinned sharp/libvips, ten synthetic local normalization runs, bounded source/thumbnails, orientation and metadata tests. No image uploads or external calls. See ADR 0003 for measured numbers, licenses and the real-iPhone gate. This is not representative photo-fidelity validation.
 - Foundation PR #1 merged after CI passed at `8ce69d4`. Follow-up changes are on `implement/catalog-and-suggestion-refinements`; each completed slice is committed before merge.
+
+- Final recovery checks cover deletion during inventory reconciliation, expired-cursor reset and missing-secret refusal. Settings offers an explicit device-timezone choice; historical dates remain unchanged.
