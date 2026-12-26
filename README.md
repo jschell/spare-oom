@@ -14,7 +14,7 @@ Read [ADR 0004](docs/adr/0004-free-first-architecture.md), the [separate GitHub 
 
 ## Personal color palette
 
-On the Pages/local build, open **Settings → Assess colors from a self-photo**. Choose a JPEG/PNG/WebP photo, mark three separate skin areas, optionally sample hair/eyes/a gray reference, then compare palettes. Approve selected colors and separately enable their use in suggestions if desired. The selfie is never saved or uploaded; backups contain only the approved palette. This is a guided styling aid, not a verified undertone/seasonal classifier. See [ADR 0006](docs/adr/0006-photo-assisted-palette.md).
+On the Pages/local build, open **Settings → Assess colors from a self-photo**. Choose a JPEG/PNG/WebP photo, optionally use **Find face and suggest samples**, review/correct skin and eye samples, and add hair manually. Review tentative seasonal neighbors, compare any two season drapes, adjust face framing/colors, and optionally download a labeled comparison. All twelve comparison palettes have 24 colors. A usable neutral-reference correction can be previewed. Approve selected colors and separately enable their use in suggestions if desired. The selfie is never saved or uploaded; backups contain only the approved palette. Season estimates are experimental heuristics, not a validated diagnosis. The optional local model/runtime uses about 18 MB on first preparation and works offline afterward. See [ADR 0007](docs/adr/0007-local-color-studio.md) and [model provenance/notices](docs/THIRD_PARTY_MODELS.md).
 
 ## Run the on-device MVP
 
