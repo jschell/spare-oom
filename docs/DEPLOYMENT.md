@@ -1,6 +1,14 @@
-## Local-only MVP deployment
+## GitHub Pages local MVP
 
-Build with `npm run build:local` and serve `dist-local/` from a dedicated HTTPS origin, with SPA fallback to `index.html`. No D1/R2/API/account configuration is needed. Apply generated `_headers` or equivalent host security headers. Keep this origin separate from the authenticated cloud app: its service worker supplies the local app for navigations. Origin changes require explicit backup/export transfer. `npm run preview:local` is for local testing, not a public production server. No live deployment is configured by this change. See [ADR 0005](adr/0005-local-only-mvp.md).
+The local-only app is published at https://jschell.github.io/spare-oom/ by `.github/workflows/pages.yml` on pushes to `main`. The build job runs project checks and the full local browser suite against the real `/spare-oom/` base path before uploading `dist-local/`. The deploy job uses `pages: write` and `id-token: write` with the `github-pages` environment. Pages must have GitHub Actions selected as its source.
+
+Routes use `#/today`, `#/collection`, `#/history` and `#/settings`; no server SPA rewrite is needed. The manifest, app assets, and service worker resolve beneath `/spare-oom/`. The worker handles only that path and cleans up only its own caches. Public deployment includes app code only, never wardrobe records or photos. Browser data is tied to `https://jschell.github.io`; other applications on that origin share the browser security boundary. Use only trusted apps there. Moving to another origin requires backup/export transfer.
+
+Pages ignores `_headers`. The local HTML therefore also provides a CSP and no-referrer policy via meta tags. HTTP-only protections such as `frame-ancestors` require a host supporting response headers if later required. To reproduce the Pages build and offline/recovery checks, run `npm run test:pages`.
+
+## Other local-only MVP deployment
+
+Build with `npm run build:local` and serve `dist-local/` from HTTPS (prefer a dedicated origin). Local hash routes do not require SPA rewrites. No D1/R2/API/account configuration is needed. Apply generated `_headers` or equivalent host security headers. Keep this origin separate from the authenticated cloud app: its service worker supplies the local app for navigations. Origin changes require explicit backup/export transfer. `npm run preview:local` is for local testing, not a public production server. The Pages workflow above is the selected MVP deployment. See [ADR 0005](adr/0005-local-only-mvp.md).
 
 The following instructions describe the separate cloud build.
 
