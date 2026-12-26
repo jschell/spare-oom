@@ -1,3 +1,4 @@
+import { openColorAssessment } from './color-assessment';
 import './styles.css';
 import {
   LOCAL_ONLY,
@@ -1351,6 +1352,92 @@ function settings(main: HTMLElement) {
       'Private by default. Your preferences belong to you.',
     ),
   );
+  if (LOCAL_ONLY) {
+    const colors = el('section', 'panel');
+    const palette = me.preferences.coloring.approvedPalette;
+    colors.append(
+      el('h2', '', 'Your personal palette'),
+      el(
+        'p',
+        'muted',
+        'Use a self-photo to sample colors and compare palettes. The photo stays in memory and is discarded when you close the assessment.',
+      ),
+    );
+    const saveColoring = async (coloring: Preferences['coloring']) => {
+      await api(
+        '/me',
+        {
+          mutationId: crypto.randomUUID(),
+          baseRevision: me.revision,
+          data: { ...me.preferences, coloring },
+        },
+        'PATCH',
+      );
+      await load();
+      message('Personal palette saved.');
+    };
+    colors.append(
+      button('Assess colors from a self-photo', () =>
+        openColorAssessment(async (approvedPalette, enabled) => {
+          await saveColoring({
+            ...me.preferences.coloring,
+            approvedPalette,
+            mode: enabled ? 'coordinate' : 'ignore',
+          });
+        }),
+      ),
+    );
+    if (palette) {
+      colors.append(
+        el('h3', '', palette.name),
+        el('p', '', palette.colors.map((c) => c.label).join(', ')),
+        el(
+          'p',
+          'small muted',
+          me.preferences.coloring.mode === 'coordinate'
+            ? 'Approved palette is enabled as a soft suggestion preference.'
+            : 'Approved palette is saved. Palette-based suggestions are off.',
+        ),
+      );
+      colors.append(
+        button(
+          me.preferences.coloring.mode === 'coordinate'
+            ? 'Stop using palette in suggestions'
+            : 'Use saved palette in suggestions',
+          async () => {
+            try {
+              await saveColoring({
+                ...me.preferences.coloring,
+                mode:
+                  me.preferences.coloring.mode === 'coordinate'
+                    ? 'ignore'
+                    : 'coordinate',
+              });
+            } catch (e) {
+              message((e as Error).message, true);
+            }
+          },
+          'secondary',
+        ),
+        button(
+          'Clear saved palette',
+          async () => {
+            try {
+              await saveColoring({
+                ...me.preferences.coloring,
+                approvedPalette: null,
+                mode: 'ignore',
+              });
+            } catch (e) {
+              message((e as Error).message, true);
+            }
+          },
+          'quiet',
+        ),
+      );
+    }
+    main.append(colors);
+  }
   const panel = el('form', 'panel');
   const zone = input(me.preferences.timezone);
   const exploration = select(
@@ -1555,6 +1642,7 @@ function settings(main: HTMLElement) {
         likedPairs,
         avoidedPairs,
         coloring: {
+          ...me.preferences.coloring,
           undertone: undertone.value,
           contrast: contrast.value,
           hairColor: hair.value,

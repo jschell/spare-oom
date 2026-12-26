@@ -1,3 +1,4 @@
+import { paletteAffinity, colorKey } from '../shared/color-analysis';
 import {
   addDays,
   dayDistance,
@@ -9,7 +10,7 @@ import {
   type Preferences,
   type SuggestionRequest,
 } from '../shared/schemas';
-export const ENGINE_VERSION = 1;
+export const ENGINE_VERSION = 2;
 export function random(seed: number) {
   let state = seed >>> 0;
   return () => {
@@ -50,7 +51,7 @@ export interface Suggestion {
   reasons: string[];
   starter: boolean;
   seed: number;
-  engineVersion: 1;
+  engineVersion: 2;
 }
 const weights = {
   approval: 0.3,
@@ -114,13 +115,37 @@ export function scoreCandidate(
   const style: number[] = [];
   for (const { data: i } of chosen)
     for (const c of i.colors) {
-      if (p.favoredColors.includes(c)) style.push(1);
-      if (p.avoidedColors.includes(c)) style.push(0);
+      if (p.favoredColors.some((v) => colorKey(v) === colorKey(c)))
+        style.push(1);
+      if (p.avoidedColors.some((v) => colorKey(v) === colorKey(c)))
+        style.push(0);
     }
   const metals = chosen.map((i) => i.data.metalTone).filter(Boolean);
   if (p.mixedMetals === 'usually_match' && metals.length >= 2)
     style.push(new Set(metals).size === 1 ? 1 : 0.25);
+  let paletteApplied = false;
   if (style.length) f.style = mean(style);
+  else if (p.coloring.mode === 'coordinate' && p.coloring.approvedPalette) {
+    const nearFace = chosen.filter((i) =>
+      [
+        'top',
+        'one_piece',
+        'outer',
+        'neckwear',
+        'headwear',
+        'earrings',
+        'necklace',
+      ].includes(i.data.role),
+    );
+    const affinity = paletteAffinity(
+      nearFace.flatMap((i) => i.data.colors),
+      p.coloring.approvedPalette.colors,
+    );
+    if (affinity !== null) {
+      f.style = 0.5 + 0.1 * affinity;
+      paletteApplied = true;
+    }
+  }
   if (prepared.references.length) {
     let s = 0;
     for (const reference of prepared.references) {
@@ -174,7 +199,9 @@ export function scoreCandidate(
         ({
           approval: 'Uses your explicit feedback',
           suitability: 'Uses your occasion, season or warmth tags',
-          style: 'Uses your stated color or metal preferences',
+          style: paletteApplied
+            ? 'Uses your approved palette as a soft preference'
+            : 'Uses your stated color or metal preferences',
           novelty: 'Uses your recorded combinations',
           rotation: 'Uses recorded wears with sufficient coverage',
         })[k],
@@ -197,7 +224,9 @@ export function suggest(input: EngineInput) {
         !i.data.archived &&
         i.data.status === 'available' &&
         p.enabledCategories.includes(i.data.category) &&
-        !i.data.colors.some((c) => p.excludedColors.includes(c)),
+        !i.data.colors.some((c) =>
+          p.excludedColors.some((v) => colorKey(v) === colorKey(c)),
+        ),
     )
     .sort((a, b) => a.id.localeCompare(b.id));
   const byId = new Map(eligible.map((i) => [i.id, i]));

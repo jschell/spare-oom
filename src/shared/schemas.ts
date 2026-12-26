@@ -105,6 +105,26 @@ export const capacityDefaults = {
   bracelet: 2,
   rings: 3,
 };
+export const approvedPaletteSchema = z
+  .object({
+    version: z.literal(1),
+    source: z.literal('photo-assisted'),
+    name: z.string().trim().min(1).max(60),
+    colors: z
+      .array(
+        z
+          .object({
+            label: z.string().trim().min(1).max(40),
+            hex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(12),
+    approvedAt: z.string().datetime(),
+  })
+  .strict();
+export type ApprovedPalette = z.infer<typeof approvedPaletteSchema>;
 export const coloringSchema = z
   .object({
     undertone: z.enum(['warm', 'cool', 'neutral', 'unsure']).default('unsure'),
@@ -113,6 +133,7 @@ export const coloringSchema = z
     contrast: z.enum(['low', 'medium', 'high', 'unsure']).default('unsure'),
     preferredFinishes: labels,
     mode: z.enum(['ignore', 'coordinate', 'contrast']).default('ignore'),
+    approvedPalette: approvedPaletteSchema.nullable().default(null),
   })
   .strict();
 export const preferencesSchema = z
@@ -152,6 +173,7 @@ export const preferencesSchema = z
       contrast: 'unsure',
       preferredFinishes: [],
       mode: 'ignore',
+      approvedPalette: null,
     }),
   })
   .strict();
@@ -223,6 +245,7 @@ export const defaults: Preferences = {
     contrast: 'unsure',
     preferredFinishes: [],
     mode: 'ignore',
+    approvedPalette: null,
   },
 };
 export function localDate(timezone: string, now = new Date()): string {

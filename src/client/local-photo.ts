@@ -1,5 +1,5 @@
 // Decode and re-encode on device; originals are never retained or uploaded.
-export async function prepareLocalPhoto(file: File): Promise<string> {
+export async function openLocalImage(file: File) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
     throw new Error(
       'Choose a JPEG, PNG or WebP photo. For HEIC, export a JPEG first.',
@@ -13,6 +13,15 @@ export async function prepareLocalPhoto(file: File): Promise<string> {
     await image.decode();
     if (image.naturalWidth * image.naturalHeight > 40_000_000)
       throw new Error('Choose a photo under 40 megapixels.');
+    return { image, release: () => URL.revokeObjectURL(url) };
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+}
+export async function prepareLocalPhoto(file: File): Promise<string> {
+  const { image, release } = await openLocalImage(file);
+  try {
     const scale = Math.min(
       1,
       1280 / Math.max(image.naturalWidth, image.naturalHeight),
@@ -36,6 +45,6 @@ export async function prepareLocalPhoto(file: File): Promise<string> {
       );
     return result;
   } finally {
-    URL.revokeObjectURL(url);
+    release();
   }
 }
