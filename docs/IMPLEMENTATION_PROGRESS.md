@@ -1,6 +1,6 @@
 # Implementation progress
 
-Updated 2026-12-25. Application repository: `jschell/spare-oom`. Requirements copied from wardrobe-wear-and-combinations PRD revision 1.1. This is an early working metadata implementation; no production resources or family deployment exist.
+Updated 2026-12-25. Application repository: `jschell/spare-oom`. Foundation implemented from wardrobe-wear-and-combinations PRD revision 1.1; revision 1.2 now accepts the free-first goal, GitHub storage assessment and MVP workflow validation scope. These planning changes do not implement the new architecture. This is an early working metadata implementation; no production resources or family deployment exist.
 
 | Phase               | Status      | Implemented                                                                                                                                                                                                                                                                                | Remaining gates                                                                                                                            |
 | ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -27,9 +27,21 @@ See ADR 0001 for the typed-document storage decision and full-record mutation se
 
 ## Next three tasks
 
-1. Complete the bounded ZIP/transfer and durable executor prototypes; prove an empty-account metadata restore before adding media.
-2. Implement private normalization-service/media quotas and browser capture/basic transforms; run representative real-iPhone validation before enabling uploads.
-3. Finish plans/sets and safe log removal, then offline overlays, conflict resolution and multi-tab logout; preserve staged release gates.
+1. Prepare the isolated synthetic workflow demo described in MVP_WORKFLOW_VALIDATION.md; reuse real catalog/logging/engine behavior and label photo/sync/quota simulations. Validate the main phone tasks without requiring a new backend or repository.
+2. Execute the first bounded free-first iteration from ADR 0004: inventory the intended account's actual billing/allowances, move suggestions/counts into browser memory and replace full reloads with committed-record updates. Gate asset-first routing on static-header/private-route tests; measure actual Worker CPU and real iPhone responsiveness before selecting Free.
+3. Complete bounded transfer/executor/restore work and select the trusted photo backend through representative input tests. Keep uploads gated until normalization/privacy/media-accounting tests pass; finish other product and offline phases without weakening recovery to meet a zero-cost target.
+
+## Accepted planning updates, not yet implemented
+
+| Item                                          | Status     | Evidence / next gate                                                                                                     |
+| --------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Free-first household operating goal           | Accepted   | PRD 1.3 and ADR 0004; $0 remains conditional on real usage/CPU and photo feasibility                                     |
+| Browser-primary suggestions/counts            | Planned    | Server routes still generate/aggregate; existing shared engine can be reused                                             |
+| Committed-response updates and journal client | Planned    | Current client still reloads full collections after saves; reconcile/conflict work remains                               |
+| Asset-first hosting                           | Planned    | Current Worker-first authentication/headers remain; static-header and alternate-host tests required                      |
+| Separate GitHub storage/hosting assessment    | Documented | Public reference data is a fit; D1/private R2 remain selected; no new repository, storage migration or Pages publication |
+| Workflow/MVP mock                             | Specified  | Existing local Alice/Bob fixture app works; new seeded/demo scenario controls and photo-state mock are not built         |
+| Deployed free-tier cost/CPU proof             | Not run    | Account/domain/configuration remain unselected                                                                           |
 
 ## Environment
 

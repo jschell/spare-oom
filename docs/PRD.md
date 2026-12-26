@@ -1,14 +1,14 @@
 # Wardrobe, Jewelry, and Accessories: Wear Tracking and Combination Suggestions
 
-Version: 1.1 • Date: 2026-12-25 • Status: product requirements ready for foundation work; implementation contracts and photo feasibility gates pending; not implemented
+Version: 1.2 • Date: 2026-12-25 • Status: early metadata implementation exists; free-first architecture changes planned; photo, recovery and deployment gates pending
 
 ## 1. Purpose and handoff
 
 Build a private, mobile-first PWA for several family members to catalog clothing, jewelry, and accessories, record actual use, and discover combinations from things they already own. Photo capture and catalog preparation are first-class workflows. Each person has private records and personal suggestions. Initial expected scale is six users, up to 1,000 items and 10,000 daily logs per user, with up to four source views per item. These are logical scale targets, not reserved storage: the account quota in section 5.8 may limit actual media capacity.
 
-This document is the authoritative starting specification for a new implementation conversation. No repository, domain, Cloudflare account, production configuration, or AI provider is selected or provisioned by this document. Default choices below allow implementation to start without additional product questions. Deployment credentials and destination must be supplied or discovered when deployment becomes necessary; local development must not depend on them. Do not interpret this document as authorization to publish private data or enable external photo processing.
+This document is the authoritative implementation specification for `jschell/spare-oom`. Revision 1.1 supplied the foundation; revision 1.2 accepts the free-first operating goal and records the GitHub storage assessment. No domain, Cloudflare account, production configuration, paid plan, additional repository, or AI provider is selected or provisioned by this revision. Default choices below allow implementation to start without additional product questions. Deployment credentials and destination must be supplied or discovered when deployment becomes necessary; local development must not depend on them. Do not interpret this document as authorization to publish private data or enable external photo processing.
 
-A new implementer should read the entire document, inspect the target repository and AGENTS.md if one is supplied, create docs/PRD.md from this file, create docs/IMPLEMENTATION_PROGRESS.md from section 20, and implement the phases in order. Update progress and decisions with every meaningful milestone. Do not claim a later phase is complete merely because a mock screen exists.
+A new implementer should read this document, current docs/IMPLEMENTATION_PROGRESS.md and applicable repository instructions, then implement the phases in order. Preserve recorded progress rather than resetting it from the historical section-20 starter template. Update progress and decisions with every meaningful milestone. Do not claim a later phase is complete merely because a mock screen exists.
 
 ### 1.1 Product decisions
 
@@ -17,7 +17,8 @@ A new implementer should read the entire document, inspect the target repository
 | Main purpose | Track recorded wear and suggest combinations from owned items |
 | Users | Separate authenticated accounts; private collections from the first release |
 | Initial categories | Clothing, jewelry, watches, shoes, bags, belts, scarves, ties, hats, sunglasses |
-| Suggestions | Deterministic rules and personal feedback; AI optional |
+| Suggestions | Deterministic rules and personal feedback; browser-primary computation planned; AI optional |
+| Operating cost | Target $0 recurring infrastructure under measured normal household usage, with explicit limits and an optional low-cost fallback |
 | Photography | Guided single-item capture, batch upload, conservative processing, manual corrections |
 | Enhanced catalog images | Optional smoothing and reconstruction with explicit preview and approval |
 | Offline | Read and queue manual edits/logs after authenticated initialization; no offline account switching |
@@ -28,6 +29,25 @@ A new implementer should read the entire document, inspect the target repository
 ### 1.2 Success criteria
 
 Pilot with at least two accounts for 14 days during reliable-family-release validation, after the online alpha. Targets: median repeat-outfit logging under 10 seconds; median existing-item swap and log under 20 seconds; at least half of suggestion sessions produce a saved, edited, or worn combination; common catalog entry under 60 seconds of active interaction, excluding photography setup and network waiting. Record measurements with a small opt-in local pilot log; no third-party analytics required. Suggestions must reference only accessible, eligible item IDs. Cross-account access tests must show no disclosure. Restore an exported collection into an empty account successfully before calling the online alpha ready; repeat the recovery drill before the pilot is considered complete.
+
+### 1.3 Free-first operating goal and acceptance
+
+The accepted goal is **free under normal measured household usage, with explicit resource limits and an optional low-cost fallback**. A zero bill is not an unconditional service guarantee and must not reduce privacy, source fidelity, atomic writes or recovery. [ADR 0004](adr/0004-free-first-architecture.md) records the two-reviewer critique, current platform constraints, measurement gates and implementation order. This revision changes the plan; the existing code has not yet been migrated to that architecture.
+
+- COST-01: Inventory existing account subscriptions and other projects' allowance usage before selecting a plan. Report incremental cash cost separately from shared subscriptions, domain costs, home-lab electricity, maintenance and implementation effort. No automatic paid-plan upgrade or paid processing is authorized by this goal.
+- COST-02: Make the shared pure TypeScript engine and recorded-wear statistics browser-primary over a complete authorized in-memory snapshot. Move heavy browser work to a Web Worker if needed. Persistent private offline storage remains opt-in and phase-gated; it is not a prerequisite for online browser computation.
+- COST-03: Keep identity, ownership, relationship/date validation, revisions, idempotency and mutation receipts/journal authoritative on the server. Client-generated suggestions do not grant access or bypass write validation. Manual historical logging continues to allow owned archived/unavailable items under WEAR-08.
+- COST-04: Apply successful committed responses locally instead of reloading every collection after each save; subsequently integrate fixed-boundary journal deltas and tested reconciliation. Preserve dispatched request immutability, conflict visibility and account/session clearing.
+- COST-05: Prefer direct free Static Assets for non-sensitive app files, with Access policy coverage as appropriate. Before changing routing, move applicable security headers into static/platform configuration, preserve private API/media headers and authorization, and test alternate hostnames and SPA fallbacks. No personal records, photos or secrets may be embedded in static output.
+- COST-06: Demonstrate that real routes fit Workers Free CPU/resource limits with margin. Measure authentication, validation, hashing, serialization, list/sync pages, largest allowed payloads, errors and transfer/media orchestration in the target service. Node benchmark wall time is not a Worker CPU measurement. If normal valid work does not fit, record the optional paid fallback instead of weakening validation or silently splitting correctness boundaries.
+- COST-07: Select trusted photo normalization only after actual metadata/fidelity tests. The Images binding does not expose `metadata=none`; its free allowance is not evidence of compliance. Keep metadata entry and wear logging independent of unavailable/exhausted photo processing. Never publish or redirect to an unnormalized original as a failure fallback.
+- COST-08: Track allowance consumption across the account, including active media, backups, staging and retained variants. Existing section-5.8 per-user quotas are logical maxima, not proof of a free household footprint. A free-only deployment may use lower permitted per-user quotas and a deployment-wide admission budget. Implement receipt/journal retention after their required safety windows; preserve deletion-ledger semantics and verified restore.
+- COST-09: Keep a home-lab processor optional and asynchronous, with durable job state and narrowly scoped access. Core browsing/logging must work while it is unavailable. Do not make a new always-on machine or an elaborate distributed-storage design mandatory solely to avoid a small cloud subscription.
+- COST-10: Model onboarding bursts separately from ongoing usage and define quota-exhaustion behavior. A free-only profile defers/rejects new processing honestly; a paid import is a separate explicit deployment choice. Required backup/restore, isolation and real-device gates remain unchanged.
+
+The selected private storage authority remains D1 for records and private R2 for media. A separate GitHub repository has now been assessed in [GITHUB_STORAGE_ASSESSMENT.md](GITHUB_STORAGE_ASSESSMENT.md): suitable for public versioned reference data or an optional public shell; private JSON storage is technically possible but not selected for live records; personal photos and private Pages publication are not substitutes for the current private backend.
+
+For workflow validation before those infrastructure decisions, use the isolated synthetic demo scope in [MVP_WORKFLOW_VALIDATION.md](MVP_WORKFLOW_VALIDATION.md). A mock cannot pass CPU, trusted-normalization, offline-persistence or real recovery gates.
 
 ## 2. Personas and principal workflows
 
@@ -268,7 +288,7 @@ SUG-04: Preferences include favored/avoided colors, formality, mixed-metal prefe
 
 ### 7.2 Baseline algorithm, version 1
 
-Implement one pure TypeScript engine shared by browser and server with injectable date, integer seed, authorized data and preference schema. Stable input ordering is ascending item ID. Freeze PRNG and sampling implementation in phase 0 and store engine version and seed on each result; golden fixtures compare IDs/scores/reasons, not prose ordering alone.
+Implement one pure TypeScript engine shared by browser and server with injectable date, integer seed, authorized data and preference schema. Revision 1.2 makes the browser the planned primary execution location for owned-item suggestions, initially using in-memory data. The server still validates all persisted references and mutations. Keep the same versioned engine, seed, hard constraints and golden outputs across runtimes; moving execution must not change scores. A server generation endpoint is optional and must fit the selected deployment profile. Current code still uses server generation until this migration is implemented. Stable input ordering is ascending item ID. Freeze PRNG and sampling implementation in phase 0 and store engine version and seed on each result; golden fixtures compare IDs/scores/reasons, not prose ordering alone.
 
 Construction: first validate anchors and templates. Include all eligible saved combinations up to 100, ordered by explicit favorite then ID. Fill remaining candidate slots through seeded randomized depth-first slot filling, pruning hard exclusions immediately, up to 5,000 node expansions or 100 distinct complete candidates. A valid saved combination remains a fallback even if constructive search exhausts its budget. Deduplicate sorted item IDs. If no result and the finite search completed, return NO_VALID_COMBINATION; if budget was exhausted, return SEARCH_BUDGET_EXHAUSTED and offer simpler slots/anchors. Never assert impossibility from random sampling alone.
 
@@ -475,7 +495,7 @@ Separate dev/staging/production, migrations and credentials. Proposed recovery p
 
 ## 15. Architecture and repository layout
 
-Recommended implementation: TypeScript in browser and Worker, vanilla DOM/CSS with Vite for bundling, D1 SQL migrations, private R2 media, IndexedDB for trusted-device cache/outbox, service worker for shell assets only. Use maintained small schema/JWT/ZIP libraries when justified. No UI framework, custom identity system or autonomous agent required. Python processing service only if selected image pipeline requires it; use uv for that component. Prefer operational simplicity over adding a service for optional previews. Browser photo runtime selection and Wasm/WebGPU benchmarks follow section 5.9; these do not change the pure-TypeScript application/recommendation architecture or the mandatory server upload-validation boundary.
+Recommended implementation: TypeScript in browser and Worker, vanilla DOM/CSS with Vite for bundling, D1 SQL migrations, private R2 media, IndexedDB for trusted-device cache/outbox, service worker for shell assets only. Apply the free-first allocation in section 1.3 and ADR 0004: browser-primary suggestions/counts, committed-record updates and journal deltas, and direct non-sensitive static assets after header/routing checks. D1/R2 remain the default private stores. Use maintained small schema/JWT/ZIP libraries when justified. No UI framework, custom identity system or autonomous agent required. A separately hosted processor is optional and must be justified by the selected trusted pipeline. The existing native Node/sharp adapter is a local feasibility candidate, not a provisioned service. If a Python processor is selected, use uv for that component. Prefer operational simplicity over adding a service for optional previews. Browser photo runtime selection and Wasm/WebGPU benchmarks follow section 5.9; these do not change the pure-TypeScript application/recommendation architecture or the mandatory server upload-validation boundary.
 
 Suggested layout:
 
@@ -492,6 +512,12 @@ Suggested layout:
 Include scripts for dev, build, typecheck, lint, unit tests, API integration and browser smoke tests. Lock dependency versions and document runtime. The server processing adapter accepts bounded source bytes plus an operation/settings schema and returns derivative bytes, dimensions and provenance; internal authentication, timeouts, cancellation and error codes are required. Never expose a general URL-fetch or arbitrary-command endpoint. Before provisioning any external processor, document what leaves the private storage boundary.
 
 Feature flags: householdSharing=false, externalPhotoProcessing=false, enhancedPreviews=false; basic local image tools and deterministic recommendations always work. AI failures cannot block logging or browsing. Use a mock adapter only in tests/demo, never as a production successful result.
+
+### 15.1 GitHub separation decision
+
+The existing repository can hold source, small shared registries and synthetic fixtures. Split public reference data into another repository only when independent ownership/release/versioning justifies it. Prefer reviewed build-time bundling over an unnecessary runtime dependency. GitHub Pages is an alternative public-shell host, not the default, because free Cloudflare Static Assets preserves the existing same-origin API shape. Pages migration requires explicit API-origin/authentication/CORS/Safari validation and cannot publish private data. No new repository is required or created by this PRD.
+
+A private Git-backed JSON store is technically possible through a server-side, repository-scoped integration, but would need a new concurrency/transaction/replay, rate-limit, indexing and historical-deletion design. Repository folders are not per-user access controls. Do not embed repository credentials in the browser or use public Pages/Raw URLs for private content. D1 remains selected unless a separate synthetic prototype and ADR demonstrate a better total-cost/correctness trade-off. See the dedicated assessment for optional encrypted backup use and its retention constraints.
 
 ## 16. Nonfunctional requirements and verification
 
@@ -521,10 +547,10 @@ Three milestones: online alpha (phases 0–3 with verified backup/restore), reli
 
 | Phase | Deliverables | Exit criteria |
 | --- | --- | --- |
-| 0 Foundation | Identity isolation, typed schemas/settings, journal/CAS prototype, executor/transfer/image-runtime ADRs, scoring fixtures | Two-account isolation; atomic journal/replay proven; real normalization measured; configuration documented |
+| 0 Foundation | Identity isolation, typed schemas/settings, journal/CAS prototype, executor/transfer/image-runtime ADRs, scoring fixtures, free-first measurement/operating-profile decision | Two-account isolation; atomic journal/replay proven; real normalization measured; actual resource evidence and selected profile documented |
 | 1 Catalog/basic photos | Categories, guided capture, normalized sources, crop/light controls, private media, search/archive | Real iPhone/file fallback; metadata stripping; isolation; no unavailable enhancement controls |
 | 2 Wear/combinations | Daily logs, recurring confirmation, combinations/plans/history; small backup+empty-account restore | Retry/date safety, historical unavailable/archived-item entry, full photo/history round trip; early online use |
-| 3 Suggestions / online alpha | Pure baseline, anchors/accessory-only requests, swaps, defined scores and feedback | Golden scenarios, search-budget outcomes, usable two-account flow without AI |
+| 3 Suggestions / online alpha | Browser-primary pure baseline, anchors/accessory-only requests, swaps, defined scores and feedback, committed-record updates | Golden scenarios across runtimes, real phone responsiveness, search-budget outcomes, usable two-account flow without AI |
 | 4 Reliable family release | Offline local suggestions/logging, journal sync/conflicts, multi-tab logout, robust multipart recovery, accessibility/pilot | Concurrent pagination/deletion/replay tests; isolated restore; two-account 14-day pilot |
 | 5 Photo enhancement | Masks/manual correction, glare warnings, experimental smoothing, optional enhanced flat lay | Operation matrix and representative real-photo evaluation; consent/source/revert intact |
 | 6 Household sharing | Selected grants, projections, online borrowing/returns | Checkout races, historical-loan permission, revocation and no wearer-history leakage |
@@ -535,15 +561,15 @@ Re-estimate after phase-0 spikes. Provisional ranges: online alpha 60–100 deve
 
 ## 18. Decision log and unresolved environment inputs
 
-Fixed defaults: private accounts, deterministic suggestions, no commerce, optional external photo processing, no hidden generative edits, aggregate daily logs, no custom auth, no automatic profile-based access. Later changes require an ADR explaining migration and privacy effects.
+Fixed defaults: private accounts, deterministic browser-primary suggestions as the target, free-first measured operation with an optional low-cost fallback, D1/private R2 authority, no commerce, optional external photo processing, no hidden generative edits, aggregate daily logs, no custom auth, no automatic profile-based access. Later changes require an ADR explaining migration and privacy effects.
 
-Environment inputs to resolve during implementation, not blockers to local development: target repository; deployment account/domain; Access issuer/audience and permitted identities; physical device testing availability; chosen server normalization library/service; optional photo provider, consent wording, license and budget. Do not invent these values. If no repository is supplied, create a local project and provide a reviewable artifact; do not silently select an unrelated existing repository.
+Environment inputs to resolve during implementation, not blockers to local development: deployment account/domain and existing subscriptions/allowance consumption; Access issuer/audience and permitted identities; physical device testing availability; chosen server normalization library/service; optional photo provider, consent wording, license and budget. Do not invent these values. If no repository is supplied, create a local project and provide a reviewable artifact; do not silently select an unrelated existing repository.
 
 Future choices: multiple outfits/day, reminders, offline advanced photos and convenience profiles deferred; borrowing phase 6; weather context manual; opt-in coloring section 7.3 later. Restore/import modes, journaling, historical validation and offline suggestion behavior are fixed defaults and need not be reopened.
 
 ## 19. Source context and evidence limits
 
-See [COMPARABLE_APPS.md](COMPARABLE_APPS.md) for the official-source benchmark review and adopted patterns. These are vendor-documented workflows, not hands-on quality validation. They do not replace our isolation, restore or image-fidelity acceptance tests.
+See [the comparable-app review](https://github.com/jschell/Ideas-for-projects/blob/main/wardrobe-wear-and-combinations/COMPARABLE_APPS.md) for the official-source benchmark review and adopted patterns. These are vendor-documented workflows, not hands-on quality validation. They do not replace our isolation, restore or image-fidelity acceptance tests.
 
 Inspiration: https://mas.to/@carnage4life/117847643318970163 and earlier planning post https://mas.to/@carnage4life/117838298546126072. The latter's video labels itself a concept demo with sample history and illustrative prices; it is not evidence of working recognition, image-fidelity guarantees or marketplace integrations. This PRD intentionally focuses on wear and combinations following the user's refinements, and adds explicit photo requirements requested later.
 
@@ -559,7 +585,7 @@ Architecture, scores, budgets and estimates in this document are proposed decisi
 
 ## 20. Implementation progress template and next-conversation prompt
 
-Copy this section into docs/IMPLEMENTATION_PROGRESS.md and keep it current.
+This is the historical initial starter template. The existing docs/IMPLEMENTATION_PROGRESS.md is authoritative for actual implementation state; do not reset its completed evidence from this table. Add the revision-1.2 free-first tasks without claiming the architecture migration is already implemented.
 
 | Phase | Status | Commit/PR | Verification | Remaining/blockers |
 | --- | --- | --- | --- | --- |
@@ -575,7 +601,7 @@ Maintain: current branch/commit; last passing commands; migrations applied; envi
 
 Suggested prompt for the next conversation:
 
-> Implement revision 1.1 of the attached wardrobe wear-and-combinations PRD. Read it completely and inspect the supplied repository and its instructions. Start with phase 0, create the progress document, and work sequentially through the core release with regular commits and progress updates. Build real capture/processing fallbacks, private multi-user isolation, deterministic suggestions, and tests for meaningful invariants. Keep advanced photo enhancement and sharing behind their phase gates. Use the specified defaults, restore_empty/items_only modes, journal/replay contract, historical-log validator and local offline engine instead of reopening routine product questions. Resolve missing deployment/provider credentials only when needed; do not enable external image transmission or publish private data implicitly. Report exactly what is implemented, verified, blocked and next.
+> Implement revision 1.2 of the wardrobe wear-and-combinations PRD, including the free-first goal and ADR 0004. Read the GitHub storage assessment and MVP workflow validation scope; do not silently substitute a Git-backed database or mistake demo states for release evidence. Read it completely and inspect the supplied repository and its instructions. Resume from the current phase-0 evidence and progress document, preserve completed work, and work sequentially through the core release with regular commits and progress updates. Build real capture/processing fallbacks, private multi-user isolation, deterministic suggestions, and tests for meaningful invariants. Keep advanced photo enhancement and sharing behind their phase gates. Use the specified defaults, restore_empty/items_only modes, journal/replay contract, historical-log validator and local offline engine instead of reopening routine product questions. Resolve missing deployment/provider credentials only when needed; do not enable external image transmission or publish private data implicitly. Report exactly what is implemented, verified, blocked and next.
 
 ### Core release completion checklist
 
@@ -592,3 +618,14 @@ Suggested prompt for the next conversation:
 - [ ] Basic photo operations and later enhancement gates match section 5.7; mask edits preserve source pixels.
 - [ ] Pilot findings and photo-fidelity limitations are documented.
 - [ ] Deployment and operations instructions permit another conversation to resume without hidden context.
+
+### Revision 1.2 planning checklist
+
+- [ ] Existing account costs and shared allowance usage recorded; free-only/paid-fallback decision explicit.
+- [ ] Browser-primary engine/counts and committed-response refresh implemented without weakening server authority.
+- [ ] Static asset headers, private routing and alternate-host protection verified before asset-first configuration.
+- [ ] Actual deployed Worker CPU/database growth and real iPhone responsiveness measured.
+- [ ] Selected trusted photo backend proves complete normalization; quota/cancel/failure states remain honest.
+- [ ] Onboarding bursts, backup/staging footprint and retention are included in cost accounting.
+- [ ] GitHub reference-data/Pages/private-JSON alternatives remain consistent with the selected authority and privacy contracts.
+- [ ] Workflow mock uses isolated synthetic content and reports simulated versus real capabilities explicitly.
