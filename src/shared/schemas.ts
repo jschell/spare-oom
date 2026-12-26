@@ -1,3 +1,4 @@
+import { seasonIds } from './seasonal';
 import { z } from 'zod';
 export const categories = [
   'clothing',
@@ -109,6 +110,7 @@ export const approvedPaletteSchema = z
   .object({
     version: z.literal(1),
     source: z.literal('photo-assisted'),
+    season: z.enum(seasonIds).nullable().default(null),
     name: z.string().trim().min(1).max(60),
     colors: z
       .array(
@@ -120,7 +122,7 @@ export const approvedPaletteSchema = z
           .strict(),
       )
       .min(1)
-      .max(12),
+      .max(24),
     approvedAt: z.string().datetime(),
   })
   .strict();

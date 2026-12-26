@@ -1,3 +1,7 @@
+import { detectFace } from './auto-samples';
+import { samplesFromFace, type FaceFrame } from '../shared/face-samples';
+import { renderColorStudio } from './color-studio';
+import type { SeasonId } from '../shared/seasonal';
 import {
   analyzeSamples,
   samplePatch,
@@ -112,6 +116,11 @@ export function openColorAssessment(
     epoch = 0,
     cursor = { x: 0.5, y: 0.5 },
     busy = false;
+  let autoAbort: AbortController | null = null;
+  let autoRunning = false;
+  let disposeStudio: (() => void) | null = null;
+  let editIndex: number | null = null;
+  let faceFrame: FaceFrame = { x: 0, y: 0, width: 1, height: 1 };
   const context = canvas.getContext('2d', {
     willReadFrequently: true,
     colorSpace: 'srgb',
@@ -137,6 +146,8 @@ export function openColorAssessment(
     }
   }
   function refreshSamples() {
+    disposeStudio?.();
+    disposeStudio = null;
     results.replaceChildren();
     samplesList.replaceChildren();
     for (const [index, s] of samples.entries()) {
@@ -146,6 +157,21 @@ export function openColorAssessment(
         swatch({ label, hex: hex(s.rgb) }),
         document.createTextNode(`${index + 1}. ${label}: ${hex(s.rgb)}`),
       );
+      row.append(
+        action(
+          'Adjust sample ' + (index + 1),
+          () => {
+            if (busy || autoRunning) return;
+            editIndex = index;
+            kind.value = s.kind;
+            cursor = { x: s.x, y: s.y };
+            status.textContent =
+              'Tap the photo to replace sample ' + (index + 1) + '.';
+            draw();
+          },
+          'quiet',
+        ),
+      );
       samplesList.append(row);
     }
     analyze.disabled =
@@ -153,12 +179,13 @@ export function openColorAssessment(
     draw();
   }
   function sample() {
-    if (!pixels || busy) return;
+    if (!pixels || busy || autoRunning) return;
     try {
       const category = kind.value as PhotoSample['kind'];
       if (
         category === 'skin' &&
-        samples.filter((s) => s.kind === 'skin').length >= 5
+        samples.filter((s, i) => s.kind === 'skin' && i !== editIndex).length >=
+          5
       )
         throw new Error(
           'Up to five skin samples are supported. Undo a sample to replace it.',
@@ -166,7 +193,8 @@ export function openColorAssessment(
       if (
         category === 'skin' &&
         samples.some(
-          (s) =>
+          (s, index) =>
+            index !== editIndex &&
             s.kind === 'skin' &&
             Math.hypot(s.x - cursor.x, s.y - cursor.y) < 0.04,
         )
@@ -182,9 +210,14 @@ export function openColorAssessment(
         cursor.y,
         category,
       );
-      if (category !== 'skin')
-        samples = samples.filter((s) => s.kind !== category);
-      samples.push(point);
+      if (editIndex !== null) {
+        samples[editIndex] = point;
+        editIndex = null;
+      } else {
+        if (category !== 'skin')
+          samples = samples.filter((s) => s.kind !== category);
+        samples.push(point);
+      }
       status.textContent = 'Sample added.';
       refreshSamples();
     } catch (e) {
@@ -225,9 +258,11 @@ export function openColorAssessment(
   const analyze = action(
     'Review photo colors',
     () => {
-      if (!pixels || busy) return;
+      if (!pixels || busy || autoRunning) return;
       try {
         const analysis = analyzeSamples(samples);
+        disposeStudio?.();
+        disposeStudio = null;
         results.replaceChildren(node('h3', 'Review your photo colors'));
         const observed = node('p');
         observed.append(
@@ -275,90 +310,101 @@ export function openColorAssessment(
         const choices = node('div');
         choices.className = 'palette-options';
         const selectedPanel = node('div');
-        for (const palette of palettes) {
-          const choose = action(palette.name, () => {
-            choices
-              .querySelectorAll('button')
-              .forEach((b) =>
-                b.setAttribute('aria-pressed', String(b === choose)),
+        function choosePalette(palette: {
+          name: string;
+          description: string;
+          colors: ColorChoice[];
+          id?: SeasonId;
+        }) {
+          choices
+            .querySelectorAll('button')
+            .forEach((b) =>
+              b.setAttribute(
+                'aria-pressed',
+                String(b.dataset.palette === palette.name),
+              ),
+            );
+          selectedPanel.replaceChildren(
+            node('h3', palette.name),
+            node('p', palette.description),
+          );
+          const selected = new Map(palette.colors.map((c) => [c.label, c]));
+          for (const color of palette.colors) {
+            const toggle = action(color.label, () => {
+              if (selected.has(color.label)) selected.delete(color.label);
+              else selected.set(color.label, color);
+              toggle.setAttribute(
+                'aria-pressed',
+                String(selected.has(color.label)),
               );
-            selectedPanel.replaceChildren(
-              node('h3', palette.name),
-              node('p', palette.description),
-            );
-            const selected = new Map(palette.colors.map((c) => [c.label, c]));
-            for (const color of palette.colors) {
-              const toggle = action(color.label, () => {
-                if (selected.has(color.label)) selected.delete(color.label);
-                else selected.set(color.label, color);
-                toggle.setAttribute(
-                  'aria-pressed',
-                  String(selected.has(color.label)),
-                );
-              });
-              toggle.className = 'palette-color';
-              toggle.prepend(swatch(color));
-              toggle.setAttribute('aria-pressed', 'true');
-              selectedPanel.append(toggle);
-            }
-            const name = node('input');
-            name.value = palette.name;
-            name.maxLength = 60;
-            const enabled = node('input');
-            enabled.type = 'checkbox';
-            enabled.checked = false;
-            const acknowledge = node('input');
-            acknowledge.type = 'checkbox';
-            const error = node('p');
-            error.className = 'form-error';
-            error.setAttribute('role', 'alert');
-            const approve = action(
-              'Approve and save palette',
-              async () => {
-                if (busy) return;
-                if (!acknowledge.checked) {
-                  error.textContent =
-                    'Confirm that you have reviewed the approximate result.';
-                  return;
-                }
-                try {
-                  const approved = approvedPaletteSchema.parse({
-                    version: 1,
-                    source: 'photo-assisted',
-                    name: name.value,
-                    colors: [...selected.values()],
-                    approvedAt: new Date().toISOString(),
-                  });
-                  busy = true;
-                  approve.disabled = true;
-                  picker.disabled = true;
-                  await save(approved, enabled.checked);
-                  dialog.close();
-                } catch (e) {
-                  error.textContent = selected.size
-                    ? (e as Error).message
-                    : 'Keep at least one palette color.';
-                  busy = false;
-                  approve.disabled = false;
-                  picker.disabled = false;
-                }
-              },
-              'button',
-            );
-            selectedPanel.append(
-              field('Palette name', name),
-              field(
-                'Use this palette as a soft preference in suggestions',
-                enabled,
-              ),
-              field(
-                'I reviewed the palette and understand photo colors are approximate',
-                acknowledge,
-              ),
-              error,
-              approve,
-            );
-          });
+            });
+            toggle.className = 'palette-color';
+            toggle.prepend(swatch(color));
+            toggle.setAttribute('aria-pressed', 'true');
+            selectedPanel.append(toggle);
+          }
+          const name = node('input');
+          name.value = palette.name;
+          name.maxLength = 60;
+          const enabled = node('input');
+          enabled.type = 'checkbox';
+          enabled.checked = false;
+          const acknowledge = node('input');
+          acknowledge.type = 'checkbox';
+          const error = node('p');
+          error.className = 'form-error';
+          error.setAttribute('role', 'alert');
+          const approve = action(
+            'Approve and save palette',
+            async () => {
+              if (busy) return;
+              if (!acknowledge.checked) {
+                error.textContent =
+                  'Confirm that you have reviewed the approximate result.';
+                return;
+              }
+              try {
+                const approved = approvedPaletteSchema.parse({
+                  version: 1,
+                  source: 'photo-assisted',
+                  season: palette.id ?? null,
+                  name: name.value,
+                  colors: [...selected.values()],
+                  approvedAt: new Date().toISOString(),
+                });
+                busy = true;
+                approve.disabled = true;
+                picker.disabled = true;
+                await save(approved, enabled.checked);
+                dialog.close();
+              } catch (e) {
+                error.textContent = selected.size
+                  ? (e as Error).message
+                  : 'Keep at least one palette color.';
+                busy = false;
+                approve.disabled = false;
+                picker.disabled = false;
+              }
+            },
+            'button',
+          );
+          selectedPanel.append(
+            field('Palette name', name),
+            field(
+              'Use this palette as a soft preference in suggestions',
+              enabled,
+            ),
+            field(
+              'I reviewed the palette and understand photo colors are approximate',
+              acknowledge,
+            ),
+            error,
+            approve,
+          );
+        }
+        for (const palette of palettes) {
+          const choose = action(palette.name, () => choosePalette(palette));
+          choose.dataset.palette = palette.name;
           choose.setAttribute('aria-pressed', 'false');
           const strip = node('span');
           strip.className = 'palette-strip';
@@ -366,7 +412,20 @@ export function openColorAssessment(
           choose.append(strip);
           choices.append(choose);
         }
-        results.append(choices, selectedPanel);
+        results.append(choices);
+        disposeStudio = renderColorStudio(
+          results,
+          pixels,
+          samples,
+          faceFrame,
+          (season) =>
+            choosePalette({
+              ...season,
+              description:
+                'Experimental season comparison. Keep the colors you prefer.',
+            }),
+        );
+        results.append(selectedPanel);
         results.scrollIntoView({ block: 'nearest' });
       } catch (e) {
         status.textContent = (e as Error).message;
@@ -378,9 +437,14 @@ export function openColorAssessment(
   picker.addEventListener('change', async () => {
     if (busy) return;
     const token = ++epoch;
+    autoAbort?.abort();
+    editIndex = null;
+    faceFrame = { x: 0, y: 0, width: 1, height: 1 };
     const file = picker.files?.[0];
     pixels = null;
     samples = [];
+    disposeStudio?.();
+    disposeStudio = null;
     results.replaceChildren();
     samplesList.replaceChildren();
     canvas.hidden = true;
@@ -424,9 +488,56 @@ export function openColorAssessment(
     }
     picker.value = '';
   });
+  const automatic = action('Find face and suggest samples', async () => {
+    if (!pixels || busy || autoRunning) {
+      status.textContent = 'Choose a photo first.';
+      return;
+    }
+    const token = epoch;
+    autoAbort = new AbortController();
+    autoRunning = true;
+    automatic.disabled = true;
+    cancelAutomatic.hidden = false;
+    status.textContent =
+      'Preparing local automatic sampling (about 18 MB the first time)…';
+    try {
+      const points = await detectFace(pixels, autoAbort.signal);
+      if (token !== epoch || !dialog.open) return;
+      const detected = samplesFromFace(
+        pixels.data,
+        pixels.width,
+        pixels.height,
+        points,
+      );
+      samples = [
+        ...detected.samples,
+        ...samples.filter((s) => s.kind === 'hair' || s.kind === 'reference'),
+      ];
+      faceFrame = detected.frame;
+      editIndex = null;
+      refreshSamples();
+      status.textContent =
+        'Face found. Review the suggested skin/eye samples, correct them if needed, and add a hair sample manually. Hair is not detected by this model.';
+    } catch (e) {
+      if (token === epoch && dialog.open)
+        status.textContent = (e as Error).message;
+    } finally {
+      autoRunning = false;
+      automatic.disabled = false;
+      cancelAutomatic.hidden = true;
+    }
+  });
+  const cancelAutomatic = action(
+    'Cancel automatic sampling',
+    () => autoAbort?.abort(),
+    'quiet',
+  );
+  cancelAutomatic.hidden = true;
   body.append(
     field('Self photo (JPEG, PNG or WebP)', picker),
     status,
+    automatic,
+    cancelAutomatic,
     instructions,
     canvas,
     field('Sample area', kind),
@@ -434,6 +545,7 @@ export function openColorAssessment(
       'Undo last sample',
       () => {
         if (busy) return;
+        editIndex = null;
         samples.pop();
         refreshSamples();
       },
@@ -443,6 +555,7 @@ export function openColorAssessment(
       'Reset samples',
       () => {
         if (busy) return;
+        editIndex = null;
         samples = [];
         refreshSamples();
       },
@@ -459,6 +572,8 @@ export function openColorAssessment(
   });
   dialog.addEventListener('close', () => {
     epoch++;
+    autoAbort?.abort();
+    disposeStudio?.();
     pixels = null;
     samples = [];
     canvas.width = 0;

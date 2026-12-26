@@ -168,6 +168,20 @@ export function samplePatch(
     y,
   };
 }
+export function applyGains(rgb: RGB, gains: RGB): RGB {
+  return rgb.map((v, i) =>
+    Math.max(0, Math.min(255, encoded(linear(v) * gains[i]))),
+  ) as RGB;
+}
+export function correctedBytes(data: Uint8ClampedArray, gains: RGB) {
+  const output = new Uint8ClampedArray(data);
+  const lut = Array.from({ length: 256 }, (_, value) =>
+    applyGains([value, value, value], gains),
+  );
+  for (let i = 0; i < data.length; i += 4)
+    for (let c = 0; c < 3; c++) output[i + c] = lut[data[i + c]][c];
+  return output;
+}
 export function analyzeSamples(samples: PhotoSample[]) {
   const skin = samples.filter((s) => s.kind === 'skin');
   if (skin.length < 3)
@@ -198,10 +212,7 @@ export function analyzeSamples(samples: PhotoSample[]) {
     warnings.push(
       'No neutral reference was sampled. Lighting and camera white balance can shift these colors.',
     );
-  const correct = (rgb: RGB) =>
-    rgb.map((v, i) =>
-      Math.max(0, Math.min(255, encoded(linear(v) * gains[i]))),
-    ) as RGB;
+  const correct = (rgb: RGB) => applyGains(rgb, gains);
   const colors = skin.map((s) => correct(s.rgb));
   const representative = [0, 1, 2].map((i) =>
     median(colors.map((c) => c[i])),
@@ -233,6 +244,7 @@ export function analyzeSamples(samples: PhotoSample[]) {
             ? 'medium'
             : 'high',
     warnings,
+    gains,
     corrected: gains.some((v) => v !== 1),
   };
 }

@@ -515,3 +515,185 @@ test('canceling a self-photo or replacing it never saves a profile or leaves old
   expect(JSON.parse(await exported(page)).records).toEqual([]);
   await expect(page.locator('canvas')).toHaveCount(0);
 });
+
+test('automatic face samples use local model and allow manual correction @vision', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90000);
+  const external: string[] = [];
+  context.on('request', (r) => {
+    if (
+      !r.url().startsWith('http://127.0.0.1:4174') &&
+      !r.url().startsWith('blob:') &&
+      !r.url().startsWith('data:')
+    )
+      external.push(r.url());
+  });
+  await page.goto('./');
+  await settings(page);
+  await page
+    .getByRole('button', {
+      name: 'Assess colors from a self-photo',
+      exact: true,
+    })
+    .click();
+  const d = page.getByRole('dialog', {
+    name: 'Photo-assisted palette',
+    exact: true,
+  });
+  await d
+    .getByLabel('Self photo (JPEG, PNG or WebP)', { exact: true })
+    .setInputFiles('.cache/vision/portrait.jpg');
+  await expect(d.getByRole('status')).toContainText('Photo ready');
+  await d
+    .getByRole('button', { name: 'Find face and suggest samples', exact: true })
+    .click();
+  await expect(d.getByRole('status')).toContainText('Face found', {
+    timeout: 60000,
+  });
+  await expect(
+    d.getByRole('button', { name: 'Review photo colors', exact: true }),
+  ).toBeEnabled();
+  await d.getByRole('button', { name: 'Adjust sample 1', exact: true }).click();
+  const canvas = d.getByRole('img', { name: /Self-photo sampling canvas/ });
+  await canvas.press('Enter');
+  await expect(d.getByRole('status')).toContainText('Sample added');
+  await d
+    .getByRole('button', { name: 'Review photo colors', exact: true })
+    .click();
+  await expect(
+    d.getByRole('heading', {
+      name: 'Season estimates & virtual draping',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(d.getByLabel('Left season', { exact: true })).toBeVisible();
+  await d
+    .getByLabel('Right season', { exact: true })
+    .selectOption('cool-winter');
+  await expect(
+    d.getByRole('img', { name: /Cool Winter virtual color frame/ }),
+  ).toBeVisible();
+  await d
+    .getByRole('button', { name: 'Choose right season palette', exact: true })
+    .click();
+  await expect(d.getByLabel('Palette name', { exact: true })).toHaveValue(
+    'Cool Winter',
+  );
+  await d
+    .getByRole('button', { name: 'Close assessment', exact: true })
+    .click();
+  expect(external).toEqual([]);
+  // The public model/runtime cache is sufficient for another automatic pass offline.
+  await context.setOffline(true);
+  await page
+    .getByRole('button', {
+      name: 'Assess colors from a self-photo',
+      exact: true,
+    })
+    .click();
+  await d
+    .getByLabel('Self photo (JPEG, PNG or WebP)', { exact: true })
+    .setInputFiles('.cache/vision/portrait.jpg');
+  await expect(d.getByRole('status')).toContainText('Photo ready');
+  await d
+    .getByRole('button', { name: 'Find face and suggest samples', exact: true })
+    .click();
+  await expect(d.getByRole('status')).toContainText('Face found', {
+    timeout: 60000,
+  });
+});
+
+test('seasonal comparison saves only an approved 24-color palette and downloads a labeled report', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const d = await openSelfPhoto(page);
+  await sampleSelfPhoto(page);
+  await d.getByLabel('Sample area', { exact: true }).selectOption('hair');
+  const canvas = d.getByRole('img', { name: /Self-photo sampling canvas/ });
+  await canvas.press('Enter');
+  await d.getByLabel('Sample area', { exact: true }).selectOption('eyes');
+  await canvas.press('Enter');
+  await d
+    .getByRole('button', { name: 'Review photo colors', exact: true })
+    .click();
+  await expect(d.getByText(/Nearest rule-based matches/)).toBeVisible();
+  await expect(
+    d.getByRole('button', {
+      name: /^Compare (Light|Warm|Bright|Cool|Soft|Deep) /,
+    }),
+  ).toHaveCount(3);
+  const downloading = page.waitForEvent('download');
+  await d
+    .getByRole('button', {
+      name: 'Download drape comparison (includes photo)',
+      exact: true,
+    })
+    .click();
+  const report = await downloading;
+  expect(report.suggestedFilename()).toMatch(/^spare-oom-drapes-.*\.png$/);
+  const metadata = await sharp((await report.path())!).metadata();
+  expect(metadata.width).toBe(600);
+  expect(metadata.height).toBe(390);
+  await d
+    .getByLabel('Right season', { exact: true })
+    .selectOption('deep-autumn');
+  await d
+    .getByRole('button', { name: 'Choose right season palette', exact: true })
+    .click();
+  await d
+    .getByLabel(
+      'I reviewed the palette and understand photo colors are approximate',
+      { exact: true },
+    )
+    .check();
+  await d
+    .getByRole('button', { name: 'Approve and save palette', exact: true })
+    .click();
+  await expect(d).toHaveCount(0);
+  const backup = await exported(page);
+  expect(backup).not.toContain('data:image');
+  const profile = JSON.parse(backup).records.find(
+    (r: { kind: string }) => r.kind === 'preferences',
+  );
+  expect(profile.data.coloring.approvedPalette.season).toBe('deep-autumn');
+  expect(profile.data.coloring.approvedPalette.colors).toHaveLength(24);
+  await restore(page, backup);
+  await expect(
+    page.getByRole('heading', { name: 'Deep Autumn', exact: true }),
+  ).toBeVisible();
+});
+test('canceling automatic downloads preserves manual samples and allows manual review', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const d = await openSelfPhoto(page);
+  await sampleSelfPhoto(page);
+  const pending: import('@playwright/test').Route[] = [];
+  await page.route('**/vision/**', (route) => {
+    pending.push(route);
+  });
+  await d
+    .getByRole('button', { name: 'Find face and suggest samples', exact: true })
+    .click();
+  await expect(
+    d.getByRole('button', { name: 'Cancel automatic sampling', exact: true }),
+  ).toBeVisible();
+  await d
+    .getByRole('button', { name: 'Cancel automatic sampling', exact: true })
+    .click();
+  await expect(d.getByRole('status')).toContainText('canceled');
+  await Promise.all(pending.map((route) => route.abort().catch(() => {})));
+  await page.unroute('**/vision/**');
+  await expect(
+    d.getByRole('button', { name: 'Review photo colors', exact: true }),
+  ).toBeEnabled();
+  await d
+    .getByRole('button', { name: 'Review photo colors', exact: true })
+    .click();
+  await expect(
+    d.getByRole('heading', { name: 'Review your photo colors', exact: true }),
+  ).toBeVisible();
+});
