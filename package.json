@@ -1,0 +1,40 @@
+{
+  "name": "spare-oom",
+  "version": "0.1.0",
+  "description": "Private wardrobe wear tracking and owned-item combinations",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "wrangler dev --config wrangler.local.jsonc --ip 127.0.0.1 --port 8787",
+    "db:local": "wrangler d1 migrations apply spare-oom-local --local --config wrangler.local.jsonc",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "worker:check": "wrangler deploy --dry-run --outdir /tmp/spare-oom-worker",
+    "preview": "vite preview --host 127.0.0.1",
+    "format": "prettier --write .",
+    "lint": "prettier --check ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "jose": "6.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  },
+  "private": true
+}

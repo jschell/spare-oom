@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spare-oom-local",
+  "main": "src/server/local.ts",
+  "compatibility_date": "2026-12-25",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "spare-oom-local",
+      "database_id": "local-only",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "vars": { "APP_ORIGIN": "http://127.0.0.1:5173" },
+}
