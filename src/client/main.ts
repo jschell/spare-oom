@@ -4,6 +4,8 @@ import {
   roles,
   statuses,
   defaults,
+  suggestionSchema,
+  type SuggestionRequest,
   localDate,
   type Entity,
   type Item,
@@ -31,7 +33,12 @@ let fixture = 'alice',
   search = '',
   category = '',
   filter = 'active',
-  suggestions: Suggestion[] = [];
+  suggestions: (Suggestion & {
+    sessionId: string;
+    context: SuggestionRequest;
+  })[] = [];
+let suggestionContext: SuggestionRequest | null = null;
+let sessionExclusions: string[][] = [];
 let screen = 'today',
   loading = false,
   session = 0;
@@ -219,6 +226,8 @@ function shell() {
       combos = [];
       feedback = [];
       suggestions = [];
+      suggestionContext = null;
+      sessionExclusions = [];
       selected.clear();
       date = '';
       document.querySelectorAll('dialog').forEach((d) => d.remove());
@@ -329,6 +338,8 @@ function today(main: HTMLElement) {
     date = dateInput.value;
     selected.clear();
     suggestions = [];
+    suggestionContext = null;
+    sessionExclusions = [];
     render();
   });
   tools.append(
@@ -464,7 +475,8 @@ function today(main: HTMLElement) {
   ];
   const roleControls = el('div', 'chips');
   const requested = new Set(
-    roleSet.filter((r) => !['base', 'mid', 'outer'].includes(r)).slice(0, 2),
+    suggestionContext?.slots ??
+      roleSet.filter((r) => !['base', 'mid', 'outer'].includes(r)).slice(0, 2),
   );
   for (const role of roleSet) {
     const c = check(readable(role), requested.has(role));
@@ -474,6 +486,8 @@ function today(main: HTMLElement) {
     roleControls.append(c.node);
   }
   suggestPanel.append(roleControls);
+  const lockSelected = check('Keep my selected pieces fixed', false);
+  if (selected.size) suggestPanel.append(lockSelected.node);
   suggestPanel.append(
     button('Find combinations', async () => {
       try {
@@ -481,16 +495,21 @@ function today(main: HTMLElement) {
           throw new Error('Choose at least one kind of item.');
         const result = await api<{ results: Suggestion[]; outcome: string }>(
           '/suggestions',
-          {
+          (suggestionContext = suggestionSchema.parse({
             date,
             seed: crypto.getRandomValues(new Uint32Array(1))[0],
             mode: 'selected',
             slots: [...requested],
-            anchors: [],
+            anchors: lockSelected.input.checked ? [...selected] : [],
             exploration: me.preferences.exploration,
-          },
+          })),
         );
-        suggestions = result.results;
+        sessionExclusions = [];
+        suggestions = result.results.map((r) => ({
+          ...r,
+          sessionId: crypto.randomUUID(),
+          context: suggestionContext!,
+        }));
         render();
         if (!suggestions.length)
           message(
@@ -504,8 +523,9 @@ function today(main: HTMLElement) {
     }),
   );
   const cards = el('div', 'suggest-grid');
-  for (const s of suggestions) {
+  for (const [index, s] of suggestions.entries()) {
     const card = el('article', 'suggest-card');
+    card.dataset.sessionId = s.sessionId;
     card.append(
       el(
         'span',
@@ -536,6 +556,17 @@ function today(main: HTMLElement) {
       ),
       button('Like', () => void rate(s, 'like'), 'quiet'),
       button('Dislike', () => void rate(s, 'dislike'), 'quiet'),
+      button('Try another', () => void replaceSuggestion(index), 'secondary'),
+      button(
+        'Suggest earrings',
+        () => void replaceSuggestion(index, 'earrings'),
+        'quiet',
+      ),
+      button(
+        'Add a necklace',
+        () => void replaceSuggestion(index, 'necklace'),
+        'quiet',
+      ),
     );
     cards.append(card);
   }
@@ -814,6 +845,37 @@ function editItem(entity?: Entity<Item>) {
       'Photo capture is not available yet. Your item works without a photo.',
     ),
   );
+  const details = el('details', 'more-details');
+  details.append(el('summary', '', 'More details, whenever you’re ready'));
+  const optionalFields = [
+    ['Brand', original?.brand ?? ''],
+    ['Material', original?.material ?? ''],
+    ['Pattern', original?.pattern ?? ''],
+    ['Seasons, separated by commas', original?.seasons.join(', ') ?? ''],
+    ['Occasions, separated by commas', original?.occasions.join(', ') ?? ''],
+    ['Metal appearance', original?.metalTone ?? ''],
+    ['Private storage label', original?.storageLabel ?? ''],
+  ].map(([title, value]) => ({ title, control: input(value) }));
+  for (const field of optionalFields)
+    details.append(label(field.title, field.control));
+  const warmth = select(
+    ['', '1', '2', '3'],
+    original?.warmth?.toString() ?? '',
+  );
+  warmth.options[0].text = 'Unknown';
+  const acquired = input(original?.acquiredDate ?? '', 'date');
+  const sentimental = check('Sentimental item', original?.sentimental ?? false),
+    occasionOnly = check(
+      'Only for special occasions',
+      original?.occasionOnly ?? false,
+    );
+  details.append(
+    label('Warmth (1 light, 3 warm)', warmth),
+    label('Acquired date (optional)', acquired),
+    sentimental.node,
+    occasionOnly.node,
+  );
+  form.append(details);
   const error = el('p', 'form-error');
   error.setAttribute('role', 'alert');
   const submit = el('button', 'button', 'Save item');
@@ -842,6 +904,23 @@ function editItem(entity?: Entity<Item>) {
         favorite: favorite.input.checked,
         recurring: recurring.input.checked,
         archived: archived.input.checked,
+        brand: optionalFields[0].control.value,
+        material: optionalFields[1].control.value,
+        pattern: optionalFields[2].control.value,
+        seasons: optionalFields[3].control.value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        occasions: optionalFields[4].control.value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        metalTone: optionalFields[5].control.value,
+        storageLabel: optionalFields[6].control.value,
+        warmth: warmth.value ? Number(warmth.value) : null,
+        acquiredDate: acquired.value || null,
+        sentimental: sentimental.input.checked,
+        occasionOnly: occasionOnly.input.checked,
       };
       const body = JSON.stringify(data);
       if (pendingBody && body !== pendingBody) mutationId = crypto.randomUUID();
@@ -1042,6 +1121,58 @@ function editCombination(
   });
   d.showModal();
 }
+async function replaceSuggestion(
+  index: number,
+  role?: 'earrings' | 'necklace',
+) {
+  const current = suggestions[index];
+  if (!current || !suggestionContext) return;
+  try {
+    if (
+      role &&
+      suggestionContext.anchors.some(
+        (id) => items.find((i) => i.id === id)?.data.role === role,
+      )
+    )
+      throw new Error(
+        'That piece is fixed. Change your selected pieces before replacing it.',
+      );
+    const exclusions = [
+      ...sessionExclusions,
+      ...suggestions.map((s) => s.itemIds),
+    ].slice(-30);
+    const context = {
+      ...current.context,
+      seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      excludeCombinations: exclusions,
+    };
+    if (role) {
+      context.slots = [role];
+      context.anchors = current.itemIds.filter(
+        (id) => items.find((i) => i.id === id)?.data.role !== role,
+      );
+    }
+    const result = await api<{ results: Suggestion[]; outcome: string }>(
+      '/suggestions',
+      context,
+    );
+    if (!result.results.length) {
+      message(
+        'No other matching choice yet. Your current combinations are still here.',
+      );
+      return;
+    }
+    sessionExclusions = [...sessionExclusions, current.itemIds].slice(-27);
+    suggestions[index] = {
+      ...result.results[0],
+      sessionId: current.sessionId,
+      context,
+    };
+    render();
+  } catch (e) {
+    message((e as Error).message, true);
+  }
+}
 async function rate(s: Suggestion, action: 'like' | 'dislike') {
   try {
     const bytes = new TextEncoder().encode([...s.itemIds].sort().join('|'));
@@ -1110,6 +1241,141 @@ function settings(main: HTMLElement) {
   group.append(el('legend', '', 'Categories to use'));
   catChecks.forEach((c) => group.append(c.node));
   panel.append(group);
+  const excluded = input(me.preferences.excludedColors.join(', '));
+  panel.append(label('Exclude these colors from suggestions', excluded));
+  const capacities = el('fieldset');
+  capacities.append(el('legend', '', 'Your accessory limits'));
+  const capacityControls = (
+    Object.keys(
+      me.preferences.capacities,
+    ) as (keyof Preferences['capacities'])[]
+  ).map((role) => {
+    const control = input(String(me.preferences.capacities[role]), 'number');
+    control.min = '1';
+    control.max =
+      role === 'rings'
+        ? '10'
+        : role === 'bracelet'
+          ? '5'
+          : role === 'necklace'
+            ? '3'
+            : '2';
+    control.step = '1';
+    capacities.append(label('Maximum ' + role, control));
+    return { role, control };
+  });
+  panel.append(capacities);
+  const likedPairs = me.preferences.likedPairs.map(
+      (p) => [...p] as [string, string],
+    ),
+    avoidedPairs = me.preferences.avoidedPairs.map(
+      (p) => [...p] as [string, string],
+    );
+  const pairing = el('details', 'more-details');
+  pairing.append(el('summary', '', 'Pairing preferences'));
+  const rules = el('div');
+  function drawRules() {
+    rules.replaceChildren();
+    for (const [list, kind] of [
+      [likedPairs, 'Like together'],
+      [avoidedPairs, 'Never suggest together'],
+    ] as const)
+      for (const pair of list) {
+        const row = el('div', 'saved-row');
+        row.append(
+          el(
+            'span',
+            'small',
+            kind +
+              ': ' +
+              pair
+                .map(
+                  (id) =>
+                    items.find((i) => i.id === id)?.data.name ??
+                    'Unavailable item',
+                )
+                .join(' + '),
+          ),
+          button(
+            'Remove',
+            () => {
+              list.splice(list.indexOf(pair), 1);
+              drawRules();
+            },
+            'quiet',
+          ),
+        );
+        rules.append(row);
+      }
+  }
+  drawRules();
+  pairing.append(rules);
+  if (items.length > 1) {
+    const choices = items.map((i) => i.id),
+      left = select(choices, choices[0]),
+      right = select(choices, choices[1]);
+    for (const field of [left, right])
+      for (const option of field.options)
+        option.text = items.find((i) => i.id === option.value)!.data.name;
+    pairing.append(label('First piece', left), label('Second piece', right));
+    const addRule = (list: [string, string][]) => {
+      if (left.value === right.value) {
+        message('Choose two different pieces.', true);
+        return;
+      }
+      const pair = [left.value, right.value].sort() as [string, string];
+      if (!list.some((p) => p[0] === pair[0] && p[1] === pair[1]))
+        list.push(pair);
+      drawRules();
+    };
+    pairing.append(
+      button('Like this pair', () => addRule(likedPairs), 'secondary'),
+      button('Never suggest this pair', () => addRule(avoidedPairs), 'quiet'),
+    );
+  } else
+    pairing.append(
+      el('p', 'small muted', 'Add two pieces to set a pairing preference.'),
+    );
+  panel.append(pairing);
+  const profile = el('details', 'more-details');
+  profile.append(el('summary', '', 'Optional personal color notes'));
+  profile.append(
+    el(
+      'p',
+      'small muted',
+      'Private, subjective notes you can skip. Suggestions currently use your color preferences above; these notes do not change them.',
+    ),
+  );
+  const undertone = select(
+      ['unsure', 'warm', 'cool', 'neutral'],
+      me.preferences.coloring.undertone,
+    ),
+    contrast = select(
+      ['unsure', 'low', 'medium', 'high'],
+      me.preferences.coloring.contrast,
+    ),
+    hair = input(me.preferences.coloring.hairColor),
+    eyes = input(me.preferences.coloring.eyeColor),
+    finishes = input(me.preferences.coloring.preferredFinishes.join(', '));
+  profile.append(
+    label('Undertone (optional)', undertone),
+    label('Contrast (optional)', contrast),
+    label('Hair color note', hair),
+    label('Eye color note', eyes),
+    label('Preferred metal finishes', finishes),
+    button(
+      'Clear color notes',
+      () => {
+        undertone.value = 'unsure';
+        contrast.value = 'unsure';
+        hair.value = '';
+        eyes.value = '';
+        finishes.value = '';
+      },
+      'quiet',
+    ),
+  );
+  panel.append(profile);
   const error = el('p', 'form-error');
   error.setAttribute('role', 'alert');
   const submit = el('button', 'button', 'Save preferences');
@@ -1133,6 +1399,20 @@ function settings(main: HTMLElement) {
         mixedMetals: metals.value,
         favoredColors: split(colors.value),
         avoidedColors: split(avoid.value),
+        capacities: Object.fromEntries(
+          capacityControls.map((c) => [c.role, Number(c.control.value)]),
+        ),
+        excludedColors: split(excluded.value),
+        likedPairs,
+        avoidedPairs,
+        coloring: {
+          undertone: undertone.value,
+          contrast: contrast.value,
+          hairColor: hair.value,
+          eyeColor: eyes.value,
+          preferredFinishes: split(finishes.value),
+          mode: 'ignore',
+        },
         enabledCategories: catChecks
           .filter((c) => c.input.checked)
           .map((c) => c.category),
@@ -1175,6 +1455,8 @@ function settings(main: HTMLElement) {
         combos = [];
         feedback = [];
         suggestions = [];
+        suggestionContext = null;
+        sessionExclusions = [];
         selected.clear();
         document.querySelectorAll('dialog').forEach((d) => d.remove());
         app.replaceChildren(el('p', 'loading', 'Signing out…'));

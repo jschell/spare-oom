@@ -1,0 +1,10 @@
+{
+  "kind": "synthetic-node-runtime-not-phone",
+  "node": "v24.24.0",
+  "items": 1000,
+  "dailyLogs": 10000,
+  "elapsedMs": [124.6, 41.5, 30.21],
+  "expanded": 105,
+  "outcome": "OK",
+  "resultCount": 3
+}

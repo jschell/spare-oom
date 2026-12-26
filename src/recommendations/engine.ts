@@ -17,6 +17,14 @@ export function random(seed: number) {
     return state / 4294967296;
   };
 }
+// Nonsecurity FNV-1a tie key; stable for each seed and sorted item set.
+export function tieKey(ids: string[], seed: number) {
+  let h = (2166136261 ^ seed) >>> 0;
+  for (const c of fingerprint(ids)) {
+    h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  }
+  return h;
+}
 export const fingerprint = (ids: string[]) => [...ids].sort().join('|');
 export function similarity(a: string[], b: string[]) {
   const x = new Set(a),
@@ -52,16 +60,43 @@ const weights = {
   rotation: 0.15,
 };
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
-export function scoreCandidate(ids: string[], input: EngineInput): Suggestion {
+function prepareScoring(input: EngineInput) {
+  const references = new Map<string, Set<string>>();
+  for (const ids of [
+    ...input.logs
+      .filter((l) => l.id <= input.request.date)
+      .map((l) => l.data.itemIds),
+    ...input.feedback
+      .filter((l) => l.data.action === 'like')
+      .map((l) => l.data.itemIds),
+  ])
+    if (ids.length) references.set(fingerprint(ids), new Set(ids));
+  const feedback = new Map<string, Entity<Feedback>>();
+  for (const f of input.feedback) {
+    const key = fingerprint(f.data.itemIds);
+    if (!feedback.has(key)) feedback.set(key, f);
+  }
+  const recentStart = addDays(input.request.date, -29);
+  return {
+    byId: new Map(input.items.map((i) => [i.id, i])),
+    references: [...references.values()],
+    feedback,
+    recentStart,
+    recentLogs: input.logs.filter(
+      (l) => l.id >= recentStart && l.id <= input.request.date,
+    ),
+  };
+}
+export function scoreCandidate(
+  ids: string[],
+  input: EngineInput,
+  prepared = prepareScoring(input),
+): Suggestion {
   const { items, preferences: p, request: q, logs } = input;
-  const chosen = ids
-    .map((id) => items.find((i) => i.id === id)!)
-    .filter(Boolean);
+  const chosen = ids.map((id) => prepared.byId.get(id)!).filter(Boolean);
   const f: Features = {};
   const observations: number[] = [];
-  const explicit = input.feedback.find(
-    (v) => fingerprint(v.data.itemIds) === fingerprint(ids),
-  );
+  const explicit = prepared.feedback.get(fingerprint(ids));
   if (explicit) observations.push(explicit.data.action === 'like' ? 1 : 0);
   for (const pair of p.likedPairs)
     if (pair.every((id) => ids.includes(id))) observations.push(1);
@@ -86,14 +121,19 @@ export function scoreCandidate(ids: string[], input: EngineInput): Suggestion {
   if (p.mixedMetals === 'usually_match' && metals.length >= 2)
     style.push(new Set(metals).size === 1 ? 1 : 0.25);
   if (style.length) f.style = mean(style);
-  const references = [
-    ...logs.filter((l) => l.id <= q.date).map((l) => l.data.itemIds),
-    ...input.feedback
-      .filter((l) => l.data.action === 'like')
-      .map((l) => l.data.itemIds),
-  ].filter((a) => a.length > 0);
-  if (references.length) {
-    const s = Math.max(...references.map((r) => similarity(ids, r)));
+  if (prepared.references.length) {
+    let s = 0;
+    for (const reference of prepared.references) {
+      const intersection = ids.reduce(
+        (n, id) => n + Number(reference.has(id)),
+        0,
+      );
+      s = Math.max(
+        s,
+        intersection / (ids.length + reference.size - intersection),
+      );
+      if (s === 1) break;
+    }
     f.novelty =
       q.exploration === 'familiar'
         ? s
@@ -106,12 +146,12 @@ export function scoreCandidate(ids: string[], input: EngineInput): Suggestion {
   for (const { id, data: i } of chosen) {
     if (i.recurring || i.sentimental || i.occasionOnly) continue;
     const start =
-      i.trackedSince > addDays(q.date, -29)
+      i.trackedSince > prepared.recentStart
         ? i.trackedSince
-        : addDays(q.date, -29);
+        : prepared.recentStart;
     const days = dayDistance(start, q.date) + 1;
     if (days < 7) continue;
-    const within = logs.filter((l) => l.id >= start && l.id <= q.date);
+    const within = prepared.recentLogs.filter((l) => l.id >= start);
     const coverage =
       within.filter((l) => l.data.coverage === 'complete').length / days;
     if (coverage < 0.5) continue;
@@ -167,11 +207,7 @@ export function suggest(input: EngineInput) {
   if (anchors.some((id) => !byId.has(id)) || avoids(anchors))
     return { results: [], outcome: 'INVALID_ANCHORS' as const, expanded };
   const capacities: Record<string, number> = {
-    necklace: 1,
-    earrings: 1,
-    watch: 1,
-    bracelet: 2,
-    rings: 3,
+    ...p.capacities,
   };
   const fits = (ids: string[]) => {
     const counts: Record<string, number> = {};
@@ -203,7 +239,9 @@ export function suggest(input: EngineInput) {
           ],
         ]
       : [q.slots];
+  const excluded = new Set((q.excludeCombinations ?? []).map(fingerprint));
   const valid = (ids: string[]) =>
+    !excluded.has(fingerprint(ids)) &&
     ids.length > 0 &&
     ids.every((id) => byId.has(id)) &&
     anchors.every((id) => ids.includes(id)) &&
@@ -260,13 +298,13 @@ export function suggest(input: EngineInput) {
     walk(template, 0, anchors);
     if (exhausted) break;
   }
-  const ties = new Map([...candidates.keys()].sort().map((k) => [k, rng()]));
+  const prepared = prepareScoring(input);
   const ranked = [...candidates.values()]
-    .map((ids) => scoreCandidate(ids, input))
+    .map((ids) => scoreCandidate(ids, input, prepared))
     .sort(
       (a, b) =>
-        (b.score ?? 0) - (a.score ?? 0) ||
-        ties.get(fingerprint(a.itemIds))! - ties.get(fingerprint(b.itemIds))!,
+        (b.score ?? 0.5) - (a.score ?? 0.5) ||
+        tieKey(a.itemIds, q.seed) - tieKey(b.itemIds, q.seed),
     );
   const results: Suggestion[] = [];
   for (const r of ranked) {

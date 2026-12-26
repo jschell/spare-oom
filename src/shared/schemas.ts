@@ -98,6 +98,23 @@ export const combinationSchema = z
   })
   .strict();
 export const pairSchema = z.tuple([uuid, uuid]);
+export const capacityDefaults = {
+  necklace: 1,
+  earrings: 1,
+  watch: 1,
+  bracelet: 2,
+  rings: 3,
+};
+export const coloringSchema = z
+  .object({
+    undertone: z.enum(['warm', 'cool', 'neutral', 'unsure']).default('unsure'),
+    hairColor: z.string().max(60).default(''),
+    eyeColor: z.string().max(60).default(''),
+    contrast: z.enum(['low', 'medium', 'high', 'unsure']).default('unsure'),
+    preferredFinishes: labels,
+    mode: z.enum(['ignore', 'coordinate', 'contrast']).default('ignore'),
+  })
+  .strict();
 export const preferencesSchema = z
   .object({
     timezone: z.string().refine((s) => {
@@ -119,6 +136,23 @@ export const preferencesSchema = z
     likedPairs: z.array(pairSchema).max(100).default([]),
     avoidedPairs: z.array(pairSchema).max(100).default([]),
     trustedDeviceStorage: z.literal(false).default(false),
+    capacities: z
+      .object({
+        necklace: z.number().int().min(1).max(3),
+        earrings: z.number().int().min(1).max(2),
+        watch: z.number().int().min(1).max(2),
+        bracelet: z.number().int().min(1).max(5),
+        rings: z.number().int().min(1).max(10),
+      })
+      .default(capacityDefaults),
+    coloring: coloringSchema.default({
+      undertone: 'unsure',
+      hairColor: '',
+      eyeColor: '',
+      contrast: 'unsure',
+      preferredFinishes: [],
+      mode: 'ignore',
+    }),
   })
   .strict();
 export const feedbackSchema = z
@@ -137,6 +171,10 @@ export const mutationSchema = z
 export const suggestionSchema = z
   .object({
     date: dateSchema,
+    excludeCombinations: z
+      .array(z.array(uuid).min(1).max(100))
+      .max(30)
+      .default([]),
     seed: z.number().int().min(0).max(4294967295).default(1),
     mode: z.enum(['outfit', 'accessories', 'selected']).default('accessories'),
     anchors: z.array(uuid).max(20).default([]),
@@ -177,6 +215,15 @@ export const defaults: Preferences = {
   likedPairs: [],
   avoidedPairs: [],
   trustedDeviceStorage: false,
+  capacities: capacityDefaults,
+  coloring: {
+    undertone: 'unsure',
+    hairColor: '',
+    eyeColor: '',
+    contrast: 'unsure',
+    preferredFinishes: [],
+    mode: 'ignore',
+  },
 };
 export function localDate(timezone: string, now = new Date()): string {
   const p = new Intl.DateTimeFormat('en-CA', {

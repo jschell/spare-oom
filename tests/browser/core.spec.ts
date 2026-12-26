@@ -77,3 +77,57 @@ test('retains item draft when a save fails and submits text safely', async ({
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   expect(await page.locator('article img').count()).toBe(0);
 });
+
+test('targeted replacement keeps other suggestion cards and never logs automatically', async ({
+  page,
+}) => {
+  await page.goto('/today');
+  for (let i = 0; i < 5; i++) {
+    await page
+      .getByRole('button', { name: 'Add an item', exact: true })
+      .click();
+    const d = page.getByRole('dialog');
+    await d.getByLabel('Item name', { exact: true }).fill('Pairing piece ' + i);
+    await d.getByLabel('Category', { exact: true }).selectOption('jewelry');
+    await d.getByRole('button', { name: 'Save item', exact: true }).click();
+    await expect(d).not.toBeVisible();
+  }
+  const logsBefore = await (
+    await page.request.get('/api/v1/daily-logs')
+  ).json();
+  // Request one role so the test has at least five distinct alternatives.
+  const roleChecks = page.locator('.suggest-section input[type=checkbox]');
+  for (const c of await roleChecks.all()) {
+    if (await c.isChecked()) await c.uncheck();
+  }
+  await page.getByLabel('necklace', { exact: true }).check();
+  await page.getByRole('button', { name: 'Find combinations' }).click();
+  await expect(page.locator('.suggest-card')).toHaveCount(3);
+  const before = await page.locator('.suggest-card').evaluateAll((cards) =>
+    cards.map((c) => ({
+      id: c.getAttribute('data-session-id'),
+      items: [...c.querySelectorAll('h3')].map((n) => n.textContent),
+    })),
+  );
+  await page
+    .locator('.suggest-card')
+    .first()
+    .getByRole('button', { name: 'Try another', exact: true })
+    .click();
+  await expect
+    .poll(() =>
+      page.locator('.suggest-card').first().locator('h3').allTextContents(),
+    )
+    .not.toEqual(before[0].items);
+  const after = await page.locator('.suggest-card').evaluateAll((cards) =>
+    cards.map((c) => ({
+      id: c.getAttribute('data-session-id'),
+      items: [...c.querySelectorAll('h3')].map((n) => n.textContent),
+    })),
+  );
+  expect(after[0].id).toBe(before[0].id);
+  expect(after.slice(1)).toEqual(before.slice(1));
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  const logsAfter = await (await page.request.get('/api/v1/daily-logs')).json();
+  expect(logsAfter).toEqual(logsBefore);
+});

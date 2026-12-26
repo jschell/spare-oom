@@ -97,7 +97,7 @@ export async function handle(
     .run();
   const repo = new Repository(env.DB, owner);
   const pref = await repo.get<Preferences>('preferences', 'me');
-  const preferences = pref?.data ?? defaults;
+  const preferences = preferencesSchema.parse(pref?.data ?? defaults);
   if (path === '/me' && method === 'GET')
     return json({
       id: owner,
