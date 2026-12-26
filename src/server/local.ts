@@ -16,7 +16,7 @@ export default {
         return new Response('Unknown fixture.', { status: 401 });
       return handle(
         request,
-        env,
+        { ...env, SYNC_SECRET: 'local-fixture-only-not-a-production-secret' },
         { issuer: 'urn:spare-oom:local', subject },
         true,
       );

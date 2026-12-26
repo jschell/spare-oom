@@ -53,8 +53,11 @@ function button(text: string, action: () => void, cls = 'button') {
   return n;
 }
 function label(text: string, input: HTMLElement) {
-  const n = el('label', 'field');
-  n.append(el('span', 'label', text), input);
+  const n = el('div', 'field');
+  const title = el('label', 'label', text);
+  input.id ||= 'field-' + crypto.randomUUID();
+  title.htmlFor = input.id;
+  n.append(title, input);
   return n;
 }
 function input(value = '', type = 'text') {
@@ -612,7 +615,7 @@ function collection(main: HTMLElement) {
             .includes(search.toLowerCase()),
       )
       .sort((a, b) => a.data.name.localeCompare(b.data.name));
-    summary.textContent = `${found.length} ${found.length === 1 ? 'piece' : 'pieces'} · Photos will be available after capture validation`;
+    summary.textContent = `${found.length} ${found.length === 1 ? 'piece' : 'pieces'}`;
     for (const i of found) grid.append(itemCard(i));
     if (!found.length)
       grid.append(
@@ -730,8 +733,11 @@ function dialog(title: string) {
   const d = el('dialog');
   const form = el('form', 'editor');
   const head = el('div', 'dialog-heading');
+  const heading = el('h2', '', title);
+  heading.id = 'dialog-' + crypto.randomUUID();
+  d.setAttribute('aria-labelledby', heading.id);
   head.append(
-    el('h2', '', title),
+    heading,
     button('Close', () => d.close(), 'quiet'),
   );
   form.append(head);

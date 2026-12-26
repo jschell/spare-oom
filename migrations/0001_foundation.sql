@@ -40,6 +40,7 @@ CREATE TRIGGER apply_mutation AFTER INSERT ON mutation_receipts BEGIN
     ON CONFLICT(owner_id,kind,id) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,deleted=excluded.deleted,sequence=excluded.sequence;
   INSERT INTO change_journal(owner_id,sequence,kind,entity_id,revision,action)
     VALUES(NEW.owner_id,(SELECT sequence FROM accounts WHERE id=NEW.owner_id),NEW.kind,NEW.entity_id,NEW.base_revision+1,CASE WHEN NEW.deleted=1 THEN 'delete' ELSE 'upsert' END);
+  UPDATE mutation_receipts SET response=json_set(response,'$.sequence',(SELECT sequence FROM accounts WHERE id=NEW.owner_id)) WHERE owner_id=NEW.owner_id AND mutation_id=NEW.mutation_id;
 END;
 CREATE TABLE jobs (
   id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES accounts(id), kind TEXT NOT NULL,

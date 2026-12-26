@@ -5,6 +5,8 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: 'http://127.0.0.1:5173',
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
     ...devices['iPhone SE'],
     defaultBrowserType: 'chromium',
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE

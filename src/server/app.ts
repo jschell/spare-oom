@@ -21,7 +21,9 @@ import {
 import { suggest, fingerprint } from '../recommendations/engine';
 import { Repository, hash } from './repository';
 import { ApiError } from './errors';
+import { syncPage } from './sync';
 export interface Env {
+  SYNC_SECRET: string;
   DB: D1Database;
   ASSETS?: Fetcher;
   APP_ORIGIN: string;
@@ -110,6 +112,23 @@ export async function handle(
         backup: false,
       },
     });
+  if (path === '/sync' && method === 'GET') {
+    const limit = z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .parse(url.searchParams.get('limit') ?? 50);
+    return json(
+      await syncPage(
+        env.DB,
+        owner,
+        env.SYNC_SECRET,
+        url.searchParams.get('cursor'),
+        limit,
+      ),
+    );
+  }
   if (path === '/suggestions' && method === 'POST') {
     const query = suggestionSchema.parse(await readJson(request));
     return json(
@@ -170,6 +189,19 @@ export async function handle(
       return json(row);
     }
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(method)) {
+      if (profile && method !== 'PATCH')
+        throw new ApiError(
+          503,
+          'FEATURE_NOT_READY',
+          'Account deletion is not available yet.',
+        );
+      if (method === 'DELETE' && kind !== 'combinations')
+        throw new ApiError(
+          503,
+          'FEATURE_NOT_READY',
+          'Removal is not available yet. Edit the record instead.',
+        );
+
       if (!id && method !== 'POST')
         throw new ApiError(
           405,
@@ -273,7 +305,7 @@ export async function safe(action: () => Promise<Response>) {
         {
           error: {
             code: 'VALIDATION_ERROR',
-            message: 'Review the highlighted values.',
+            message: error.issues[0]?.message ?? 'Review the entered values.',
             fieldErrors: error.flatten().fieldErrors,
             requestId,
           },

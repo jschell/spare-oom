@@ -94,6 +94,24 @@ export class Repository {
       if (!current || current.deleted)
         throw new ApiError(404, 'NOT_FOUND', 'Record not found.');
     }
+    const minute = Math.floor(Date.now() / 60000);
+    const allowance = await this.db
+      .prepare(
+        'INSERT INTO write_windows(owner_id,minute,count) VALUES(?,?,1) ON CONFLICT(owner_id,minute) DO UPDATE SET count=count+1 WHERE count<120 RETURNING count',
+      )
+      .bind(this.owner, minute)
+      .first();
+    if (!allowance)
+      throw new ApiError(
+        429,
+        'RATE_LIMITED',
+        'Too many saves. Please wait a minute and retry.',
+      );
+    // Keep only the active and previous windows; successful receipts bypass this limiter.
+    await this.db
+      .prepare('DELETE FROM write_windows WHERE owner_id=? AND minute<?')
+      .bind(this.owner, minute - 1)
+      .run();
     const response = { id, revision: base + 1, data, deleted };
     try {
       await this.db
@@ -132,6 +150,6 @@ export class Repository {
           );
       throw e;
     }
-    return response;
+    return replay((await receipt())!);
   }
 }

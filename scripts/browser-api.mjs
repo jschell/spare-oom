@@ -1,7 +1,7 @@
 // Ephemeral real Worker/D1 runtime for browser tests; never a deployment target.
 import { build } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 const { outputFiles } = await build({
   entryPoints: ['src/server/local.ts'],
   bundle: true,
@@ -23,10 +23,12 @@ const mf = new Miniflare(
 );
 const db = await mf.getD1Database('DB');
 const triggers = [];
-const sql = readFileSync('migrations/0001_foundation.sql', 'utf8').replace(
-  /^--.*$/gm,
-  '',
-);
+const sql = readdirSync('migrations')
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .map((f) => readFileSync('migrations/' + f, 'utf8'))
+  .join('\n')
+  .replace(/^--.*$/gm, '');
 const rest = sql.replace(/CREATE TRIGGER[\s\S]*?\nEND;/g, (t) => {
   triggers.push(t);
   return '';
