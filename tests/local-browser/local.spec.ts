@@ -697,3 +697,50 @@ test('canceling automatic downloads preserves manual samples and allows manual r
     d.getByRole('heading', { name: 'Review your photo colors', exact: true }),
   ).toBeVisible();
 });
+
+test('offline shell installation bypasses stale canonical HTML', async ({
+  page,
+  context,
+}) => {
+  await context.route(/\/index\.html$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><title>Stale cached release</title><p>Old release</p>',
+    }),
+  );
+  await page.goto('./');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect(
+    page.getByRole('heading', {
+      name: 'What feels like you today?',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(
+    page.getByRole('heading', {
+      name: 'What feels like you today?',
+      exact: true,
+    }),
+  ).toBeVisible();
+  const canonical = await page.evaluate(async () => {
+    for (const key of await caches.keys()) {
+      if (!key.startsWith('spare-oom-local-')) continue;
+      const response = await (
+        await caches.open(key)
+      ).match(new URL('index.html', location.href.split('#')[0]).href);
+      if (response) return response.text();
+    }
+    return '';
+  });
+  expect(canonical).toContain('assets/index-');
+  expect(canonical).not.toContain('Stale cached release');
+});
