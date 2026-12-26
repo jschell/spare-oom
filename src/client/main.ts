@@ -1,5 +1,14 @@
 import './styles.css';
 import {
+  LOCAL_ONLY,
+  localApi,
+  exportBackup,
+  importBackup,
+  eraseLocal,
+  MAX_BACKUP_BYTES,
+} from './local-store';
+import { prepareLocalPhoto } from './local-photo';
+import {
   categories,
   roles,
   statuses,
@@ -139,6 +148,7 @@ async function api<T>(
   body?: unknown,
   method = body ? 'POST' : 'GET',
 ): Promise<T> {
+  if (LOCAL_ONLY) return localApi<T>(path, body, method);
   const epoch = accountEpoch;
   const headers: Record<string, string> = {};
   if (import.meta.env.DEV) headers['X-Dev-Account'] = fixture;
@@ -271,6 +281,14 @@ function shell() {
     button('Settings', () => navigate('settings'), 'quiet'),
   );
   app.append(top);
+  if (LOCAL_ONLY) {
+    const bar = el('div', 'local-banner');
+    bar.append(
+      el('span', '', 'Saved on this device · no automatic sync'),
+      button('Backup & storage', () => navigate('settings'), 'quiet'),
+    );
+    app.append(bar);
+  }
   if (me.local) {
     const bar = el('div', 'local-banner');
     bar.append(
@@ -333,7 +351,13 @@ function illustration(item: Item) {
 function itemCard(entity: Entity<Item>, pick = false) {
   const i = entity.data;
   const card = el('article', 'item-card');
-  card.append(illustration(i));
+  if (LOCAL_ONLY && typeof i.attributes.localPhoto === 'string') {
+    const photo = el('img', 'item-photo');
+    photo.src = i.attributes.localPhoto;
+    photo.alt = i.name;
+    photo.loading = 'lazy';
+    card.append(photo);
+  } else card.append(illustration(i));
   const body = el('div', 'item-body');
   body.append(
     el('p', 'eyebrow', readable(i.category) + ' · ' + readable(i.role)),
@@ -837,6 +861,65 @@ function editItem(entity?: Entity<Item>) {
       'A name and category are enough to begin. You can refine the rest later.',
     ),
   );
+  let localPhoto = original?.attributes.localPhoto;
+  let photoTask: Promise<void> = Promise.resolve();
+  let photoError = '';
+  if (LOCAL_ONLY) {
+    const picker = input('', 'file');
+    picker.accept = 'image/jpeg,image/png,image/webp';
+    const status = el(
+      'p',
+      'small muted',
+      localPhoto
+        ? 'Photo saved on this device.'
+        : 'Optional. Photos stay on this device.',
+    );
+    const preview = el('img', 'photo-preview');
+    if (typeof localPhoto === 'string') preview.src = localPhoto;
+    preview.alt = 'Item photo preview';
+    preview.hidden = !localPhoto;
+    picker.addEventListener('change', () => {
+      const file = picker.files?.[0];
+      if (!file) return;
+      photoError = '';
+      status.textContent = 'Preparing photo…';
+      picker.disabled = true;
+      photoTask = prepareLocalPhoto(file)
+        .then((photo) => {
+          localPhoto = photo;
+          preview.src = photo;
+          preview.hidden = false;
+          status.textContent = 'Ready to save with this item.';
+        })
+        .catch((e) => {
+          photoError = (e as Error).message;
+          status.textContent = photoError;
+          picker.value = '';
+        })
+        .finally(() => {
+          picker.disabled = false;
+        });
+    });
+    form.append(
+      label('Item photo', picker),
+      preview,
+      status,
+      button(
+        'Remove photo',
+        () => {
+          picker.value = '';
+          photoTask = photoTask.then(() => {
+            localPhoto = undefined;
+            photoError = '';
+            preview.removeAttribute('src');
+            preview.hidden = true;
+            status.textContent = 'Photo will be removed when you save.';
+          });
+        },
+        'quiet',
+      ),
+    );
+  }
   const name = input(original?.name ?? '');
   name.required = true;
   name.maxLength = 120;
@@ -939,8 +1022,17 @@ function editItem(entity?: Entity<Item>) {
     submit.disabled = true;
     error.textContent = '';
     try {
+      await photoTask;
+      if (photoError)
+        throw new Error(photoError + ' Choose another photo or remove it.');
+      const attributes = { ...original?.attributes };
+      if (LOCAL_ONLY) {
+        if (typeof localPhoto === 'string') attributes.localPhoto = localPhoto;
+        else delete attributes.localPhoto;
+      }
       const data = {
         ...original,
+        attributes,
         name: name.value.trim(),
         category: cat.value,
         role: role.value,
@@ -1490,6 +1582,10 @@ function settings(main: HTMLElement) {
     }
   });
   main.append(panel);
+  if (LOCAL_ONLY) {
+    localStoragePanel(main);
+    return;
+  }
   const privacy = el('section', 'panel');
   privacy.append(
     el('h2', '', 'Privacy & release status'),
@@ -1528,7 +1624,8 @@ void load();
 
 let checkingSession = false;
 async function checkSession() {
-  if (!activeAccount || loading || locked || checkingSession) return;
+  if (LOCAL_ONLY || !activeAccount || loading || locked || checkingSession)
+    return;
   checkingSession = true;
   try {
     const profile = await api<Me>('/me');
@@ -1543,3 +1640,164 @@ window.addEventListener('focus', () => void checkSession());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') void checkSession();
 });
+
+function localStoragePanel(main: HTMLElement) {
+  const panel = el('section', 'panel');
+  const status = el('p', 'small muted');
+  panel.append(
+    el('h2', '', 'Device storage & backup'),
+    el(
+      'p',
+      '',
+      'Your wardrobe, photos and wear history are saved in this browser on this device. They are not uploaded or automatically shared with your phone or laptop.',
+    ),
+    el(
+      'p',
+      'warning',
+      'Clearing website data can erase your wardrobe. Keep an exported backup somewhere safe. Backup files include your private photos and notes and are not encrypted.',
+    ),
+    status,
+  );
+  void navigator.storage
+    ?.estimate()
+    .then((value) => {
+      if (status.isConnected)
+        status.textContent = `Storage used: ${((value.usage ?? 0) / 1048576).toFixed(1)} MB (browser estimate).`;
+    })
+    .catch(() => {});
+  panel.append(
+    button(
+      'Request persistent storage',
+      async () => {
+        try {
+          const granted = await navigator.storage?.persist?.();
+          status.textContent = granted
+            ? 'Persistent storage granted. Keep backups too; clearing website data still removes it.'
+            : 'Persistence was not granted. Install to your Home Screen and use the app regularly; keep backups.';
+        } catch {
+          status.textContent =
+            'Persistence could not be requested. Keep exported backups.';
+        }
+      },
+      'secondary',
+    ),
+  );
+  panel.append(
+    button('Export backup', async () => {
+      try {
+        const text = await exportBackup();
+        const url = URL.createObjectURL(
+          new Blob([text], { type: 'application/json' }),
+        );
+        const link = el('a');
+        link.href = url;
+        link.download =
+          'spare-oom-' +
+          new Date().toISOString().replaceAll(':', '-') +
+          '.json';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        status.textContent =
+          'Backup download requested. Check that the file was saved before relying on it.';
+      } catch (e) {
+        message((e as Error).message, true);
+      }
+    }),
+  );
+  const restore = input('', 'file');
+  restore.accept = '.json,application/json';
+  panel.append(label('Backup file to restore (up to 50 MB)', restore));
+  panel.append(
+    button(
+      'Restore backup',
+      async () => {
+        const file = restore.files?.[0];
+        if (!file) {
+          message('Choose a backup file first.', true);
+          return;
+        }
+        if (file.size > MAX_BACKUP_BYTES) {
+          message('Backup must be under 50 MB.', true);
+          return;
+        }
+        const { d, form } = dialog('Replace this device’s wardrobe?');
+        form.append(
+          el(
+            'p',
+            '',
+            'Restore replaces all current records and photos on this device. Export the current wardrobe first if you want to keep it.',
+          ),
+        );
+        const confirm = button('Replace with backup', async () => {
+          confirm.disabled = true;
+          try {
+            await importBackup(await file.text());
+            d.close();
+            forgetPrivateState();
+            await load();
+            message('Backup restored on this device.');
+          } catch (e) {
+            const error = el('p', 'form-error', (e as Error).message);
+            error.setAttribute('role', 'alert');
+            form.append(error);
+            confirm.disabled = false;
+          }
+        });
+        form.append(confirm);
+        d.showModal();
+      },
+      'secondary',
+    ),
+  );
+  panel.append(
+    button(
+      'Erase this device’s wardrobe',
+      () => {
+        const { d, form } = dialog('Erase all local data?');
+        form.append(
+          el(
+            'p',
+            '',
+            'This removes the wardrobe, photos, preferences and wear history from this browser. Export a backup first to keep a copy.',
+          ),
+        );
+        const confirm = button('Erase all local data', async () => {
+          confirm.disabled = true;
+          try {
+            await eraseLocal();
+            d.close();
+            forgetPrivateState();
+            await load();
+            message('Local wardrobe erased.');
+          } catch (e) {
+            message((e as Error).message, true);
+            confirm.disabled = false;
+          }
+        });
+        form.append(confirm);
+        d.showModal();
+      },
+      'quiet',
+    ),
+  );
+  panel.append(
+    el(
+      'p',
+      'small muted',
+      'Offline loading works after opening the built app online once. On iPhone, use Safari → Share → Add to Home Screen. This MVP supports one wardrobe per browser profile, up to 1,000 items and 50 MB backups. There is no app lock; anyone using this browser profile can open it.',
+    ),
+  );
+  main.append(panel);
+}
+if (LOCAL_ONLY && import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker
+    .register('/sw.js')
+    .catch(() =>
+      message(
+        'Offline loading could not be enabled. Your on-device records are still saved.',
+        true,
+      ),
+    );
+}
