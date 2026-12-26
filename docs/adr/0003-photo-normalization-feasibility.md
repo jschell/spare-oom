@@ -4,6 +4,10 @@ Date: 2026-12-25. Status: local adapter and synthetic measurements complete; pro
 
 The browser's image cleanup cannot be the upload trust boundary. A real server normalization implementation must independently decode, validate dimensions, correct orientation, remove metadata and derive thumbnails before media becomes readable. No photo upload endpoint is enabled by this ADR.
 
+## Free-first follow-up
+
+ADR 0004 now makes $0 recurring infrastructure a measured target with an optional low-cost fallback. This does not select a backend or invalidate the local sharp measurements. Cloudflare's Images binding does not expose `metadata=none`; default or unchanged-source behavior must not be assumed to satisfy complete stripping. A managed/free processor remains a candidate only after the real normalization tests pass. A separately rented service and a mandatory home-lab dependency are not defaults.
+
 ## Candidate implementation
 
 `src/imaging/node-normalizer.ts` is a working Node adapter using pinned sharp 0.35.6 with libvips 8.18.8. It is not imported into the Worker or browser. There is no network service, public processor endpoint or external provider fallback. If selected for production it needs an isolated private Node runtime and an authenticated, bounded internal API, executor integration, quotas and publication authorization. Those pieces are not implied complete by this local module.

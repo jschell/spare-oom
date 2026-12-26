@@ -4,6 +4,12 @@ A private wardrobe for clothing, jewelry and accessories: catalog the things you
 
 **Early implementation, not an online alpha.** Catalog metadata, daily wear logs, combinations, preferences and the deterministic recommendation engine work locally. Production authentication is implemented but has not been configured or deployed. Photo uploads, private offline storage, backup/restore and sharing remain gated. See [progress](docs/IMPLEMENTATION_PROGRESS.md), [requirements](docs/PRD.md) and [decisions](docs/adr/0001-foundation.md).
 
+## Operating goal and next validation
+
+PRD revision 1.2 targets **$0 recurring infrastructure under normal measured family usage, with explicit limits and an optional low-cost fallback**. Server authorization, source fidelity and backup/restore remain required. This goal is accepted planning; browser-primary computation, asset-first routing and cost-profile validation have not yet been implemented.
+
+Read [ADR 0004](docs/adr/0004-free-first-architecture.md), the [separate GitHub storage assessment](docs/GITHUB_STORAGE_ASSESSMENT.md) and the [workflow/MVP mock scope](docs/MVP_WORKFLOW_VALIDATION.md). GitHub is suitable for source/public reference data; D1 and private R2 remain the selected private data stores. No additional repository or Pages site has been created.
+
 ## Run locally
 
 Node 24 LTS and npm are required. Dependencies are pinned in the lockfile.
