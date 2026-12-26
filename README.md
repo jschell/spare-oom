@@ -1,0 +1,49 @@
+# Spare Oom
+
+A private wardrobe for clothing, jewelry and accessories: catalog the things you own, record wear, save combinations and find new pairings. TypeScript, vanilla DOM/CSS, Vite and a Cloudflare Worker with D1. No AI provider is required.
+
+**Early implementation, not an online alpha.** Catalog metadata, daily wear logs, combinations, preferences and the deterministic recommendation engine work locally. Production authentication is implemented but has not been configured or deployed. Photo uploads, private offline storage, backup/restore and sharing remain gated. See [progress](docs/IMPLEMENTATION_PROGRESS.md), [requirements](docs/PRD.md) and [decisions](docs/adr/0001-foundation.md).
+
+## Run locally
+
+Node 24 LTS and npm are required. Dependencies are pinned in the lockfile.
+
+```sh
+npm ci
+npm run db:local
+npm run dev:api
+```
+
+In another terminal:
+
+```sh
+npm run dev
+```
+
+Open http://127.0.0.1:5173. The conspicuous local-development banner switches between two isolated synthetic accounts, Alice and Bob. This uses a separate localhost-only Worker entry point; the production Worker never accepts fixture identity headers. Local test data is in `.wrangler/`, which is ignored by Git.
+
+## Verify
+
+```sh
+npm run check
+npm run worker:check
+npx playwright install --with-deps chromium
+npm run test:browser
+```
+
+If an appropriate Chromium is already installed, `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium npm run test:browser` uses it. Mobile viewport tests are not real iPhone Safari/PWA evidence.
+
+## Deployment
+
+See [deployment](docs/DEPLOYMENT.md). No deployment automation publishes this application; CI only verifies builds and tests. Do not deploy the local configuration. Cloudflare Access issuer, audience and subject allowlist plus a provisioned D1 database are required for production. Worker alternate hostnames are disabled and all application assets/API routes are authenticated except the health endpoint.
+
+## Implementation map
+
+- `src/client`: Today, Collection, History, settings, accessible capture-free entry and confirmation dialogs.
+- `src/server`: authenticated same-origin API, private repository, receipt/journal transaction and job/outbox primitives.
+- `src/shared`: versioned schemas, categories, preferences and timezone-safe date helpers.
+- `src/recommendations`: pure v1 scoring and bounded seeded construction, shared by browser/server.
+- `migrations`: D1-compatible SQLite migrations.
+- `tests`: scoring fixtures, production auth checks, actual local D1 integration and browser workflows.
+
+No private browser data is persisted yet. Sources are entered as text; all collection artwork is generic inline symbol artwork, never a fabricated photograph of an owned item. Missing-day history is unknown, not inferred non-use. Destructive item deletion is unavailable; archiving preserves history.
