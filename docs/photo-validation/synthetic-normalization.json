@@ -1,0 +1,130 @@
+{
+  "kind": "synthetic-only-not-phone-validation",
+  "node": "v24.24.0",
+  "sharp": "0.35.6",
+  "vips": "8.18.8",
+  "maxRssKiB": 184072,
+  "memoryCaveat": "RSS includes native libraries and allocator state; this is not a per-photo peak. Solid-color fixtures do not validate fidelity or worst-case size.",
+  "results": [
+    {
+      "fixture": "portrait-orientation",
+      "inputBytes": 6648,
+      "sourceBytes": 1780,
+      "width": 800,
+      "height": 1200,
+      "thumbnailBytes": [156, 564],
+      "elapsedMs": 103.97,
+      "rssBefore": 125181952,
+      "rssAfter": 125706240,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "landscape",
+      "inputBytes": 13736,
+      "sourceBytes": 3938,
+      "width": 1800,
+      "height": 1200,
+      "thumbnailBytes": [158, 568],
+      "elapsedMs": 184.67,
+      "rssBefore": 125706240,
+      "rssAfter": 135143424,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "white-fabric-proxy",
+      "inputBytes": 40930,
+      "sourceBytes": 3480,
+      "width": 1600,
+      "height": 1200,
+      "thumbnailBytes": [154, 612],
+      "elapsedMs": 174.82,
+      "rssBefore": 135143424,
+      "rssAfter": 139468800,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "dark-fabric-proxy",
+      "inputBytes": 3604,
+      "sourceBytes": 2840,
+      "width": 1400,
+      "height": 1100,
+      "thumbnailBytes": [168, 654],
+      "elapsedMs": 178.34,
+      "rssBefore": 139468800,
+      "rssAfter": 155983872,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "transparent-detail-proxy",
+      "inputBytes": 8555,
+      "sourceBytes": 770,
+      "width": 700,
+      "height": 500,
+      "thumbnailBytes": [202, 652],
+      "elapsedMs": 69.15,
+      "rssBefore": 155983872,
+      "rssAfter": 156770304,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "small-no-upscale",
+      "inputBytes": 1076,
+      "sourceBytes": 100,
+      "width": 100,
+      "height": 80,
+      "thumbnailBytes": [98, 98],
+      "elapsedMs": 11.08,
+      "rssBefore": 156770304,
+      "rssAfter": 156901376,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "large-source",
+      "inputBytes": 39939,
+      "sourceBytes": 5550,
+      "width": 2048,
+      "height": 1502,
+      "thumbnailBytes": [164, 624],
+      "elapsedMs": 325.29,
+      "rssBefore": 156901376,
+      "rssAfter": 169877504,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "square",
+      "inputBytes": 4368,
+      "sourceBytes": 3610,
+      "width": 1400,
+      "height": 1400,
+      "thumbnailBytes": [194, 806],
+      "elapsedMs": 247.11,
+      "rssBefore": 169877504,
+      "rssAfter": 188096512,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "narrow-chain-proxy",
+      "inputBytes": 7882,
+      "sourceBytes": 552,
+      "width": 180,
+      "height": 1400,
+      "thumbnailBytes": [94, 182],
+      "elapsedMs": 45.06,
+      "rssBefore": 188096512,
+      "rssAfter": 188358656,
+      "metadataAbsent": true
+    },
+    {
+      "fixture": "wide-accessory-proxy",
+      "inputBytes": 3872,
+      "sourceBytes": 936,
+      "width": 1600,
+      "height": 300,
+      "thumbnailBytes": [90, 216],
+      "elapsedMs": 56.19,
+      "rssBefore": 188358656,
+      "rssAfter": 188489728,
+      "metadataAbsent": true
+    }
+  ]
+}

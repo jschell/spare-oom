@@ -90,6 +90,18 @@ export async function handle(
       'Open the app at its configured address before saving.',
     );
   const owner = await hash(identity.issuer + '\0' + identity.subject);
+  const expectedAccount = request.headers.get('X-Account-Id');
+  if (
+    expectedAccount &&
+    expectedAccount !== owner &&
+    !(path === '/me' && method === 'GET')
+  )
+    throw new ApiError(
+      409,
+      'ACCOUNT_CHANGED',
+      'The signed-in account changed. Reload before continuing.',
+    );
+
   await env.DB.prepare(
     'INSERT OR IGNORE INTO accounts(id,issuer,subject) VALUES(?,?,?)',
   )
@@ -97,7 +109,7 @@ export async function handle(
     .run();
   const repo = new Repository(env.DB, owner);
   const pref = await repo.get<Preferences>('preferences', 'me');
-  const preferences = pref?.data ?? defaults;
+  const preferences = preferencesSchema.parse(pref?.data ?? defaults);
   if (path === '/me' && method === 'GET')
     return json({
       id: owner,

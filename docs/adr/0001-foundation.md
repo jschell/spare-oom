@@ -28,3 +28,7 @@ Local Miniflare/workerd D1 integration verifies ownership, concurrent CAS rollba
 - Production access configuration/routing, rate limits, manual accessibility and device checks.
 
 These choices intentionally leave milestone rows partial. A working screen is not evidence that its entire phase has passed.
+
+## Session-bound requests
+
+The first-party client sends `X-Account-Id` after authenticated profile bootstrap. This is a stale-session guard, never identity or authorization; all ownership still derives from verified issuer/subject. A mismatch rejects a private read/write before repository access with ACCOUNT_CHANGED. GET /me remains available to discover the authenticated account. The client clears private records, preferences, dialogs and drafts on changed/expired identity and discards older in-flight responses using a local account generation. Focus/visibility rechecks catch session changes in another tab. No private browser persistence exists yet; suspended-tab/offline cache and persistent logout-epoch tests remain phase-4 work.

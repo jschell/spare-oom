@@ -47,3 +47,14 @@ See [deployment](docs/DEPLOYMENT.md). No deployment automation publishes this ap
 - `tests`: scoring fixtures, production auth checks, actual local D1 integration and browser workflows.
 
 No private browser data is persisted yet. Sources are entered as text; all collection artwork is generic inline symbol artwork, never a fabricated photograph of an owned item. Missing-day history is unknown, not inferred non-use. Destructive item deletion is unavailable; archiving preserves history.
+
+## Feasibility and scale runners
+
+```sh
+npm run benchmark:recommendations
+npm run benchmark:photos
+# Local files only; reports use numbered inputs and never transmit images:
+npm run benchmark:photos -- /private/path/photo.jpg /private/path/another.png
+```
+
+The photo runner uses a separate native Node adapter; it is not a browser/Worker dependency and does not enable app photo uploads. The recorded synthetic fixtures do not replace real iPhone, fidelity or production runtime checks. See [normalization evidence](docs/adr/0003-photo-normalization-feasibility.md) and [recommendation decisions](docs/adr/0002-recommendation-refinements.md).

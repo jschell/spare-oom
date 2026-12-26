@@ -45,6 +45,7 @@ export function engine(overrides: Partial<EngineInput> = {}): EngineInput {
     feedback: [],
     preferences: defaults,
     request: {
+      excludeCombinations: [],
       date: '2026-12-25',
       seed: 42,
       mode: 'accessories',

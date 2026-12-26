@@ -625,3 +625,21 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
+.more-details {
+  border-top: 1px solid var(--border);
+  padding: 18px 0;
+  margin-top: 12px;
+}
+.more-details > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.more-details[open] > summary {
+  margin-bottom: 14px;
+}
+.more-details .saved-row {
+  align-items: start;
+}

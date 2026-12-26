@@ -105,3 +105,76 @@ describe('baseline v1 golden scenarios', () => {
     ).toBe('2026-12-24');
   });
 });
+
+describe('refinement invariants', () => {
+  it('omits session-rejected combinations without changing long-term feedback', () => {
+    const e = engine();
+    e.request.excludeCombinations = [[id(1)]];
+    expect(suggest(e).results.map((s) => s.itemIds)).toEqual([[id(2)]]);
+    expect(e.feedback).toEqual([]);
+  });
+  it('uses personal accessory limits while anchors stay fixed', () => {
+    const e = engine({
+      items: [item(1), item(2)],
+      preferences: {
+        ...defaults,
+        capacities: { ...defaults.capacities, necklace: 2 },
+      },
+    });
+    e.request.anchors = [id(1), id(2)];
+    expect(suggest(e).results[0].itemIds).toEqual([id(1), id(2)]);
+    e.preferences.capacities.necklace = 1;
+    expect(suggest(e).outcome).toBe('INVALID_ANCHORS');
+  });
+  it('ignores personal color notes in baseline v1', () => {
+    const a = engine(),
+      b = engine({
+        preferences: {
+          ...defaults,
+          coloring: {
+            undertone: 'warm',
+            hairColor: 'red',
+            eyeColor: 'green',
+            contrast: 'high',
+            preferredFinishes: ['gold'],
+            mode: 'coordinate',
+          },
+        },
+      });
+    expect(suggest(a)).toEqual(suggest(b));
+  });
+});
+
+describe('prepared scoring formulas', () => {
+  it('keeps exact Jaccard novelty for all exploration modes and duplicate reference sets', () => {
+    const e = engine({
+      logs: [
+        log('2026-12-24', [id(1), id(2)]),
+        log('2026-12-23', [id(1), id(2)]),
+      ],
+    });
+    for (const [mode, value] of [
+      ['familiar', 0.5],
+      ['varied', 0.5],
+      ['balanced', 1],
+    ] as const) {
+      e.request.exploration = mode;
+      expect(scoreCandidate([id(1)], e).features.novelty).toBe(value);
+    }
+  });
+  it('counts partial-day known wears without crediting partial coverage', () => {
+    const e = engine({
+      items: [item(1, { trackedSince: '2026-12-19' })],
+      logs: Array.from({ length: 7 }, (_, i) =>
+        log(
+          addDays('2026-12-25', -i),
+          i < 2 ? [id(1)] : [],
+          i < 3 ? 'partial' : 'complete',
+        ),
+      ),
+    });
+    expect(scoreCandidate([id(1)], e).features.rotation).toBeCloseTo(
+      (0.6 * 4) / 7,
+    );
+  });
+});
