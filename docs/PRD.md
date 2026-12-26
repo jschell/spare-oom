@@ -1,3 +1,5 @@
+> **Revision 1.3 — local-only MVP delivery, 2026-12-25.** The user has selected an on-device MVP. [ADR 0005](adr/0005-local-only-mvp.md) supersedes the cloud-storage, account-login and default-off offline requirements below **for the separate local build only**. Its authority is IndexedDB on one trusted browser profile, with on-device photos and computation, offline app loading, complete manual export/import, persistence/usage controls and confirmed erase. There is no server identity, device sync, automatic backup or household isolation in this mode. The cloud requirements remain future/separate scope. Public static hosting contains app code only; private data stays on device. Local limits: 1,000 items, 12,000 records, 50 MB complete backups. Real-phone acceptance remains pending.
+
 # Wardrobe, Jewelry, and Accessories: Wear Tracking and Combination Suggestions
 
 Version: 1.2 • Date: 2026-12-25 • Status: early metadata implementation exists; free-first architecture changes planned; photo, recovery and deployment gates pending

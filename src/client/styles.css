@@ -643,3 +643,15 @@ dialog::backdrop {
 .more-details .saved-row {
   align-items: start;
 }
+
+.item-photo {
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+  background: #eeeae2;
+}
+.photo-preview {
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}

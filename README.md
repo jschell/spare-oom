@@ -2,15 +2,33 @@
 
 A private wardrobe for clothing, jewelry and accessories: catalog the things you own, record wear, save combinations and find new pairings. TypeScript, vanilla DOM/CSS, Vite and a Cloudflare Worker with D1. No AI provider is required.
 
-**Early implementation, not an online alpha.** Catalog metadata, daily wear logs, combinations, preferences and the deterministic recommendation engine work locally. Production authentication is implemented but has not been configured or deployed. Photo uploads, private offline storage, backup/restore and sharing remain gated. See [progress](docs/IMPLEMENTATION_PROGRESS.md), [requirements](docs/PRD.md) and [decisions](docs/adr/0001-foundation.md).
+**Local-only MVP available; cloud alpha remains undeployed.** The local build stores records and basic photos on device, works offline after the first production load, and supports complete export/import. See [local MVP decision and limits](docs/adr/0005-local-only-mvp.md).
+
+**Cloud implementation status.** Catalog metadata, daily wear logs, combinations, preferences and the deterministic recommendation engine work locally. Production authentication is implemented but has not been configured or deployed. Photo uploads, private offline storage, backup/restore and sharing remain gated. See [progress](docs/IMPLEMENTATION_PROGRESS.md), [requirements](docs/PRD.md) and [decisions](docs/adr/0001-foundation.md).
 
 ## Operating goal and next validation
 
 PRD revision 1.2 targets **$0 recurring infrastructure under normal measured family usage, with explicit limits and an optional low-cost fallback**. Server authorization, source fidelity and backup/restore remain required. This goal is accepted planning; browser-primary computation, asset-first routing and cost-profile validation have not yet been implemented.
 
-Read [ADR 0004](docs/adr/0004-free-first-architecture.md), the [separate GitHub storage assessment](docs/GITHUB_STORAGE_ASSESSMENT.md) and the [workflow/MVP mock scope](docs/MVP_WORKFLOW_VALIDATION.md). GitHub is suitable for source/public reference data; D1 and private R2 remain the selected private data stores. No additional repository or Pages site has been created.
+Read [ADR 0004](docs/adr/0004-free-first-architecture.md), the [separate GitHub storage assessment](docs/GITHUB_STORAGE_ASSESSMENT.md) and the [workflow/MVP mock scope](docs/MVP_WORKFLOW_VALIDATION.md). GitHub is suitable for source/public reference data. The local-only MVP now selects on-device IndexedDB; D1 and private R2 remain selected for the separate cloud path. No additional repository or Pages site has been created.
 
-## Run locally
+## Run the on-device MVP
+
+```sh
+npm ci
+npm run dev:local
+```
+
+Open http://127.0.0.1:5174. No account, API or cloud database is needed. To test offline installation, use the production build:
+
+```sh
+npm run build:local
+npm run preview:local
+```
+
+Open http://127.0.0.1:4174 once online, then reload before testing offline. Settings → Backup & storage provides export, replace-only import, persistence and confirmed erase. Phone and laptop hold separate wardrobes; export/import transfers a complete copy. Keep backups outside browser storage. Deploy `dist-local/` to a dedicated HTTPS origin with SPA fallback, separate from the cloud app; see [ADR 0005](docs/adr/0005-local-only-mvp.md). No live site has been deployed.
+
+## Run the cloud development build
 
 Node 24 LTS and npm are required. Dependencies are pinned in the lockfile.
 
@@ -33,6 +51,7 @@ Open http://127.0.0.1:5173. The conspicuous local-development banner switches be
 ```sh
 npm run check
 npm run worker:check
+npm run test:local
 npx playwright install --with-deps chromium
 npm run test:browser
 ```

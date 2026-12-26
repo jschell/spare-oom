@@ -1,3 +1,9 @@
+## Local-only MVP deployment
+
+Build with `npm run build:local` and serve `dist-local/` from a dedicated HTTPS origin, with SPA fallback to `index.html`. No D1/R2/API/account configuration is needed. Apply generated `_headers` or equivalent host security headers. Keep this origin separate from the authenticated cloud app: its service worker supplies the local app for navigations. Origin changes require explicit backup/export transfer. `npm run preview:local` is for local testing, not a public production server. No live deployment is configured by this change. See [ADR 0005](adr/0005-local-only-mvp.md).
+
+The following instructions describe the separate cloud build.
+
 # Deployment and operations
 
 No Cloudflare account resources have been created and no domain has been selected. Local development needs neither credentials nor external providers.

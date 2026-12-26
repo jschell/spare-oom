@@ -1,5 +1,15 @@
 # Implementation progress
 
+## Local-only MVP update
+
+The requested on-device MVP is implemented as a separate build under [ADR 0005](adr/0005-local-only-mvp.md): IndexedDB records/photos, browser suggestions, offline shell, persistence/usage controls, full JSON backup/validated atomic restore, confirmed erase and concurrent-tab revision/generation protection. No backend/account is needed. The limits are 1,000 items, 12,000 records and 50 MB backups. No deployment, automatic sync, cloud migration or real-iPhone verification has been performed.
+
+The older phase table and remaining work below describe the cloud implementation. They do not disable the local MVP features. Run `npm run dev:local` for local development and `npm run test:local` for production-build offline/recovery tests.
+
+Local MVP verification passed: eight mobile-viewport Chromium workflows (including offline suggestions, interrupted save/restore rollback and concurrent tabs), the five existing cloud workflows, 33 unit/integration tests, type checks, formatting, both builds and the Worker dry run. Local production JS is about 41.7 KiB gzip. Browser tests use separate artifact directories so the suites can run concurrently. Actual iPhone/Safari behavior and storage-pressure eviction remain unverified.
+
+## Cloud implementation history
+
 Updated 2026-12-25. Application repository: `jschell/spare-oom`. Foundation implemented from wardrobe-wear-and-combinations PRD revision 1.1; revision 1.2 now accepts the free-first goal, GitHub storage assessment and MVP workflow validation scope. These planning changes do not implement the new architecture. This is an early working metadata implementation; no production resources or family deployment exist.
 
 | Phase               | Status      | Implemented                                                                                                                                                                                                                                                                                | Remaining gates                                                                                                                            |

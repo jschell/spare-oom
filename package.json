@@ -7,7 +7,7 @@
     "dev:api": "wrangler dev --config wrangler.local.jsonc --ip 127.0.0.1 --port 8787",
     "db:local": "wrangler d1 migrations apply spare-oom-local --local --config wrangler.local.jsonc",
     "build": "vite build",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json && tsc -p tsconfig.browser-tests.json",
     "test": "vitest run",
     "test:browser": "playwright test",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
@@ -16,7 +16,11 @@
     "format": "prettier --write .",
     "lint": "prettier --check .",
     "benchmark:photos": "node scripts/photo-benchmark.mjs",
-    "benchmark:recommendations": "node scripts/benchmark-recommendations.mjs"
+    "benchmark:recommendations": "node scripts/benchmark-recommendations.mjs",
+    "dev:local": "VITE_LOCAL_ONLY=true vite --port 5174",
+    "build:local": "VITE_LOCAL_ONLY=true vite build",
+    "preview:local": "vite preview --outDir dist-local --host 127.0.0.1 --port 4174",
+    "test:local": "npm run build:local && playwright test --config playwright.local.config.ts"
   },
   "keywords": [],
   "author": "",

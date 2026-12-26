@@ -15,5 +15,6 @@
     "src/recommendations",
     "tests",
     "*.ts"
-  ]
+  ],
+  "exclude": ["tests/local-browser"]
 }

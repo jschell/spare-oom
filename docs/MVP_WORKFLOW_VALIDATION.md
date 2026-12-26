@@ -1,3 +1,5 @@
+> **Implementation update:** The local-only MVP in [ADR 0005](adr/0005-local-only-mvp.md) now implements real device persistence, local JPEG photos, offline loading and export/import. Those features no longer require simulated success states in this build. Cloud sync, remote photo processing and household sharing remain outside the MVP. The formative workflow tasks below still apply; real-iPhone and family-pilot evidence remains pending.
+
 # Workflow mock and MVP validation
 
 Date: 2026-12-25. Status: proposed demo slice and test script; no new mock mode, deployment or photo capability is implemented by this document. The existing local app already has synthetic Alice/Bob fixture identities and real metadata/logging/suggestion workflows.
