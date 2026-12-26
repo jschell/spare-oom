@@ -655,3 +655,67 @@ dialog::backdrop {
   max-height: 220px;
   object-fit: contain;
 }
+
+.color-dialog {
+  max-width: 900px;
+}
+.assessment-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;
+  cursor: crosshair;
+  border-radius: 12px;
+}
+.assessment-canvas[hidden] {
+  display: none;
+}
+.color-swatch {
+  display: inline-block;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid #777;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin: 0.2rem 0.4rem 0.2rem 0;
+  flex-shrink: 0;
+}
+.palette-strip {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 0.3rem;
+}
+.palette-strip .color-swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.palette-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.6rem;
+}
+.palette-color {
+  display: inline-flex;
+  align-items: center;
+  margin: 0.3rem;
+  padding: 0.35rem 0.65rem;
+  border: 2px solid transparent;
+  border-radius: 8px;
+}
+.palette-color[aria-pressed='true'],
+.palette-options button[aria-pressed='true'] {
+  border: 2px solid #284b43;
+  background-color: #e0ede6;
+}
+.photo-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.photo-samples p {
+  margin: 0.2rem;
+  font-size: 0.85rem;
+}
+.color-results {
+  margin-top: 1rem;
+}

@@ -132,6 +132,7 @@ describe('refinement invariants', () => {
         preferences: {
           ...defaults,
           coloring: {
+            ...defaults.coloring,
             undertone: 'warm',
             hairColor: 'red',
             eyeColor: 'green',

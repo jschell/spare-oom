@@ -10,6 +10,10 @@ Local MVP verification passed: eight mobile-viewport Chromium workflows (includi
 
 Pages follow-up adds base-path-aware assets/manifest/service worker, path-scoped cache cleanup, hash navigation, HTML CSP/referrer metadata and the eight-workflow local suite under the Pages base path.
 
+## Photo-assisted palette update
+
+Settings now offers the on-device self-photo flow in ADR 0006: guided manual patch sampling, source-pixel median extraction, optional neutral-reference checks, photographed hue/contrast observations, warm/cool/balanced palette comparison, explicit approval and separate suggestion opt-in. Only approved palette data is stored/exported; the selfie and samples are discarded. Engine v2 adds a bounded near-face palette preference while preserving explicit preferences/exclusions. No automatic undertone or seasonal classifier is claimed. Real-phone/real-lighting validation remains pending. The 42 unit/integration tests and 25 browser workflows (10 each at root/Pages base, five cloud) pass locally; the photo workflow also runs with the browser offline and verifies that backups contain no selfie. See [photo assessment reference review](PHOTO_COLOR_TOOL_REVIEW.md) for the requested subagent research and the distinction from automatic typing.
+
 ## Cloud implementation history
 
 Updated 2026-12-25. Application repository: `jschell/spare-oom`. Foundation implemented from wardrobe-wear-and-combinations PRD revision 1.1; revision 1.2 now accepts the free-first goal, GitHub storage assessment and MVP workflow validation scope. These planning changes do not implement the new architecture. This is an early working metadata implementation; no production resources or family deployment exist.

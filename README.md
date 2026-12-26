@@ -12,6 +12,10 @@ PRD revision 1.2 targets **$0 recurring infrastructure under normal measured fam
 
 Read [ADR 0004](docs/adr/0004-free-first-architecture.md), the [separate GitHub storage assessment](docs/GITHUB_STORAGE_ASSESSMENT.md) and the [workflow/MVP mock scope](docs/MVP_WORKFLOW_VALIDATION.md). GitHub is suitable for source/public reference data. The local-only MVP now selects on-device IndexedDB; D1 and private R2 remain selected for the separate cloud path. No additional repository or Pages site has been created.
 
+## Personal color palette
+
+On the Pages/local build, open **Settings → Assess colors from a self-photo**. Choose a JPEG/PNG/WebP photo, mark three separate skin areas, optionally sample hair/eyes/a gray reference, then compare palettes. Approve selected colors and separately enable their use in suggestions if desired. The selfie is never saved or uploaded; backups contain only the approved palette. This is a guided styling aid, not a verified undertone/seasonal classifier. See [ADR 0006](docs/adr/0006-photo-assisted-palette.md).
+
 ## Run the on-device MVP
 
 ```sh

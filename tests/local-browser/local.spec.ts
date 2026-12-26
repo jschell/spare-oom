@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 const photo = Buffer.from(
@@ -344,4 +345,173 @@ test('interrupted restore rolls back its clear and preserves previous wardrobe',
   await expect(
     page.getByRole('heading', { name: 'Replacement', exact: true }),
   ).toHaveCount(0);
+});
+
+async function openSelfPhoto(page: Page) {
+  await settings(page);
+  await page
+    .getByRole('button', {
+      name: 'Assess colors from a self-photo',
+      exact: true,
+    })
+    .click();
+  const d = page.getByRole('dialog', {
+    name: 'Photo-assisted palette',
+    exact: true,
+  });
+  const pixels = await sharp({
+    create: {
+      width: 300,
+      height: 300,
+      channels: 3,
+      background: { r: 180, g: 130, b: 105 },
+    },
+  })
+    .png()
+    .toBuffer();
+  await d
+    .getByLabel('Self photo (JPEG, PNG or WebP)', { exact: true })
+    .setInputFiles({
+      name: 'selfie.png',
+      mimeType: 'image/png',
+      buffer: pixels,
+    });
+  await expect(d.getByRole('status')).toContainText('Photo ready');
+  return d;
+}
+async function sampleSelfPhoto(page: Page) {
+  const canvas = page.getByRole('img', { name: /Self-photo sampling canvas/ });
+  await canvas.press('Enter');
+  for (let i = 0; i < 4; i++) await canvas.press('ArrowLeft');
+  await canvas.press('Enter');
+  for (let i = 0; i < 8; i++) await canvas.press('ArrowRight');
+  await canvas.press('Enter');
+}
+test('self-photo assessment requires distinct samples and approval; saves palette only and round-trips backup', async ({
+  page,
+  context,
+}) => {
+  const apiCalls: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/api/')) apiCalls.push(r.url());
+  });
+  await page.goto('./');
+  const d = await openSelfPhoto(page);
+  await context.setOffline(true);
+  await expect(
+    d.getByRole('button', { name: 'Review photo colors', exact: true }),
+  ).toBeDisabled();
+  const canvas = d.getByRole('img', { name: /Self-photo sampling canvas/ });
+  await canvas.press('Enter');
+  await canvas.press('Enter');
+  await expect(d.getByRole('status')).toContainText('different skin area');
+  await d.getByRole('button', { name: 'Reset samples', exact: true }).click();
+  await sampleSelfPhoto(page);
+  await d
+    .getByRole('button', { name: 'Review photo colors', exact: true })
+    .click();
+  await expect(d.getByText(/No neutral reference was sampled/)).toBeVisible();
+  await d.getByRole('button', { name: 'Cool comparison', exact: true }).click();
+  await d
+    .getByLabel('Palette name', { exact: true })
+    .fill('My approved colors');
+  await d
+    .getByRole('button', { name: 'Approve and save palette', exact: true })
+    .click();
+  await expect(d.getByRole('alert')).toContainText(
+    'Confirm that you have reviewed',
+  );
+  await d
+    .getByLabel(
+      'I reviewed the palette and understand photo colors are approximate',
+      { exact: true },
+    )
+    .check();
+  await d
+    .getByLabel('Use this palette as a soft preference in suggestions', {
+      exact: true,
+    })
+    .check();
+  await d
+    .getByRole('button', { name: 'Approve and save palette', exact: true })
+    .click();
+  await expect(d).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'My approved colors', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('canvas')).toHaveCount(0);
+  const backup = await exported(page);
+  expect(backup).not.toContain('data:image');
+  expect(backup).not.toContain('selfie');
+  const profile = JSON.parse(backup).records.find(
+    (r: { kind: string }) => r.kind === 'preferences',
+  );
+  expect(profile.data.coloring.mode).toBe('coordinate');
+  expect(profile.data.coloring.approvedPalette.colors).toHaveLength(8);
+  await page.getByLabel('Favored colors', { exact: true }).fill('green');
+  await page
+    .getByRole('button', { name: 'Save preferences', exact: true })
+    .click();
+  await expect(page.getByRole('status')).toContainText('Preferences saved');
+  expect(
+    JSON.parse(await exported(page)).records[0].data.coloring.approvedPalette
+      .name,
+  ).toBe('My approved colors');
+  await page
+    .getByRole('button', { name: 'Clear saved palette', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'My approved colors', exact: true }),
+  ).toHaveCount(0);
+  await restore(page, backup);
+  await expect(
+    page.getByRole('heading', { name: 'My approved colors', exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'My approved colors', exact: true }),
+  ).toBeVisible();
+  expect(apiCalls).toEqual([]);
+});
+test('canceling a self-photo or replacing it never saves a profile or leaves old samples', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const d = await openSelfPhoto(page);
+  await sampleSelfPhoto(page);
+  await d
+    .getByRole('button', { name: 'Review photo colors', exact: true })
+    .click();
+  await d
+    .getByRole('button', { name: 'Balanced comparison', exact: true })
+    .click();
+  const replacement = await sharp({
+    create: {
+      width: 300,
+      height: 300,
+      channels: 3,
+      background: { r: 80, g: 55, b: 40 },
+    },
+  })
+    .png()
+    .toBuffer();
+  await d
+    .getByLabel('Self photo (JPEG, PNG or WebP)', { exact: true })
+    .setInputFiles({
+      name: 'retake.png',
+      mimeType: 'image/png',
+      buffer: replacement,
+    });
+  await expect(d.getByRole('status')).toContainText('Photo ready');
+  await expect(
+    d.getByRole('button', { name: 'Review photo colors', exact: true }),
+  ).toBeDisabled();
+  await expect(
+    d.getByRole('button', { name: 'Approve and save palette', exact: true }),
+  ).toHaveCount(0);
+  await d
+    .getByRole('button', { name: 'Close assessment', exact: true })
+    .click();
+  expect(JSON.parse(await exported(page)).records).toEqual([]);
+  await expect(page.locator('canvas')).toHaveCount(0);
 });
